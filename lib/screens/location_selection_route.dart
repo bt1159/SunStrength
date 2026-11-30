@@ -55,7 +55,7 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
   GoogleMapController? _mapController;
 
   // Default map center (e.g., center of US or a starting city)
-  late Location _currentPosition;
+  late NamedLatLng _currentPosition;
   Marker? _selectedMarker;
 
   /// [bool] that records if this screen should listen to tap.  This is needed
@@ -81,14 +81,14 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
 
     // 1. Initialize the standard Autocomplete service
     service = gmaps_places.AutocompleteService();
-    final Location? currentAppLocation = context
+    final NamedLatLng? currentAppLocation = context
         .read<ChartSettingsNot>()
         .value
         ?.location;
     if (currentAppLocation != null) {
       _updateMarker(currentAppLocation);
     } else {
-      _currentPosition = Location.fromLatLng(
+      _currentPosition = NamedLatLng.fromLatLng(
         latLng: LatLng(39.8283, -98.5795),
         name: 'Temp',
       );
@@ -106,7 +106,7 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
   }
 
   /// updates state variable to new location.  The state variable's value will be sent to notifier if the user clicks button to generate map
-  void _updateMarker(Location location) {
+  void _updateMarker(NamedLatLng location) {
     setState(() {
       _currentPosition = location;
       _selectedMarker = Marker(
@@ -354,7 +354,7 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
               print('Clicked map but address was null');
             }
 
-            final Location newLocation = Location.fromLatLng(
+            final NamedLatLng newLocation = NamedLatLng.fromLatLng(
               latLng: tappedPosition,
               name: _searchController.text,
             );
@@ -413,7 +413,7 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
                     'In TypeAheadField.onSelected, just got back response from _getLatLngFromPlaceId()',
                   );
                   if (targetCoordinates != null) {
-                    final Location newLocation = Location.fromLatLng(
+                    final NamedLatLng newLocation = NamedLatLng.fromLatLng(
                       latLng: targetCoordinates,
                       name: _searchController.text,
                     );

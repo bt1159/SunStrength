@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 import 'package:sun_strength_app/models/helpers.dart';
 import 'package:sun_strength_app/widgets/yearly_chart_window.dart';
 import 'package:sun_strength_app/widgets/azimuth_widget.dart';
+
 import '../models/orbit_calcs.dart';
+
 import 'package:sun_strength_app/models/chart_notifiers.dart';
 import 'package:sun_strength_app/models/main_notifiers.dart';
 
@@ -66,8 +68,8 @@ class ChartPageRoute extends StatelessWidget {
                         calculateOrbSolValuesIter(
                           k: kNot.value,
                           h: 0,
-                          lat: chartSettingsNot.value!.location.lat,
-                          lon: chartSettingsNot.value!.location.lon,
+                          lat: chartSettingsNot.value!.location.latitude,
+                          lon: chartSettingsNot.value!.location.longitude,
                           timeZone: chartSettingsNot.value!.timeZone,
                           year: chartSettingsNot.value!.year,
                         ).toList();

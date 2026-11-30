@@ -10,19 +10,19 @@ import 'package:flutter_test/flutter_test.dart';
 // class MockUserRepository extends Mock implements UserRepository {}
 
 void main() {
-  final Location locationPxv = Location(
+  final NamedLatLng locationPxv = NamedLatLng(
     name: 'Phoenixville, PA',
-    lat: 40.0,
-    lon: -75.0,
+    latitudeRaw: 40.0,
+    longitudeRaw: -75.0,
   );
   final Map<String, Object> defaultPrefPxvMap = {
     'default_solar_location': jsonEncode(locationPxv.toObjMap),
   };
 
-  final Location locationTest = Location(
+  final NamedLatLng locationTest = NamedLatLng(
     name: 'Test location',
-    lat: 15,
-    lon: 15,
+    latitudeRaw: 15,
+    longitudeRaw: 15,
   );
 
   // The function passed to setUp will be run one time before each test().

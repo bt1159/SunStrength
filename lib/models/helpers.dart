@@ -109,57 +109,105 @@ Uint8List pixelByte(double strength, Colormap? colormap, [bool debug = false]) {
   return output;
 }
 
-typedef LocationCallback = void Function({required Location location});
+typedef LocationCallback = void Function({required NamedLatLng location});
 
-class Location {
-  const Location({required this.name, required this.lat, required this.lon});
-  Location.fromMap({required Map<String, dynamic> inputMap})
+extension LatFix on double {
+  double latitudeFix() => ((this + 90.0) % 360.0) - 180.0 < 0
+      ? 90.0 + (((this + 90.0) % 360.0) - 180.0)
+      : 90.0 - (((this + 90.0) % 360.0) - 180.0);
+  double longitudeFix() => ((this + 180.0) % 360.0) - 180.0;
+}
+
+
+@immutable
+class NamedLatLng implements LatLng {
+  const NamedLatLng({
+    required this.name,
+    required this.latitudeRaw,
+    required this.longitudeRaw,
+  });
+
+  NamedLatLng.fromMap({required Map<String, dynamic> inputMap})
     : name = inputMap['name'],
-      lat = inputMap['lat'],
-      lon = inputMap['lon'];
+      latitudeRaw = inputMap['lat'],
+      longitudeRaw = inputMap['lon'];
 
-  Location.fromLatLng({required LatLng latLng, required this.name})
-    : lat = latLng.latitude,
-      lon = latLng.longitude;
+  NamedLatLng.fromLatLng({required LatLng latLng, required this.name})
+    : latitudeRaw = latLng.latitude,
+      longitudeRaw = latLng.longitude;
 
   final String name;
-  final num lat;
-  final num lon;
+  final double latitudeRaw;
+  final double longitudeRaw;
 
-  LatLng get latLng => LatLng(lat.toDouble(), lon.toDouble());
+  @override
+  double get latitude => latitudeRaw.latitudeFix();
+  @override
+  double get longitude => longitudeRaw.longitudeFix();
+  LatLng get latLng => LatLng(latitude, longitude);
 
-  Map<String, dynamic> get toMap => {'name': name, 'lat': lat, 'lon': lon};
-  Map<String, Object> get toObjMap => {'name': name, 'lat': lat, 'lon': lon};
+  Map<String, dynamic> get toMap => {
+    'name': name,
+    'lat': latitude,
+    'lon': longitude,
+  };
+  Map<String, Object> get toObjMap => {
+    'name': name,
+    'lat': latitude,
+    'lon': longitude,
+  };
+
   String get toJSONString => jsonEncode(toMap);
 
   @override
-  String toString() => 'name: $name, lat: $lat, lon: $lon';
+  String toString() => 'name: $name, lat: $latitude, lon: $longitude';
 
   @override
   bool operator ==(Object other) {
-    // 1. Check for reference identity
-    if (identical(this, other)) return true;
-
-    // 2. Check type, runtimeType, and property values
-    return other is Location &&
-        // other.runtimeType == runtimeType &&
-        other.name == name &&
-        other.lat == lat &&
-        other.lon == lon;
+    return identical(this, other) ||
+        other is NamedLatLng &&
+            other.name == name &&
+            other.latitude == latitude &&
+            other.longitude == longitude;
   }
 
   @override
-  int get hashCode => Object.hash(name, lat, lon);
+  int get hashCode => Object.hash(name, latitude, longitude);
+
+  @override
+  Object toJson() => toMap;
 }
 
+/// {@template ChartSettings}
+/// A container for the settings specific to the chart/visualization currently
+/// being displayed.
+///
+/// When first loading the app, these are updated from the user's saved
+/// defaults.  After that, the user can change these at will, completely
+/// independently from the saved defaults.  These settings are meant to describe
+/// the data currently being displayed not settings for how to display it.  This
+/// does not, therefore, contain the [twelveHour] boolean, but it does contain
+/// [timeZone].
+///
+/// Equality:
+/// Overrides [operator ==] and [hashCode] to use value-based equality over
+/// [location], [year], and [timeZone] rather than instance identity.
+///
+/// Key properties:
+/// * [location]
+/// * [year]
+/// * [timeZone]
+///
+/// {@endtemplate}
 class ChartSettings {
+  /// {@macro ChartSettings}
   const ChartSettings({
     required this.location,
     required this.year,
     required this.timeZone,
   });
 
-  final Location location;
+  final NamedLatLng location;
   final int year;
   final tz.Location timeZone;
   final double h = 0;
@@ -179,11 +227,14 @@ class ChartSettings {
 }
 
 /// {@template AppSettings}
-/// This class is a container for all the settings that a user will store between app sessions.
-/// 
-/// Keep in mind that these are not necessarily the same as what is displayed in the chart currently.
+/// This class is a container for all the settings that a user will store
+/// between app sessions.
+///
+/// Keep in mind that these are not necessarily the same as what is displayed in
+/// the chart currently.
+///
 /// Key properties:
-/// * [defaultLocation]: The initial [Location] loaded on startup, if set.
+/// * [defaultLocation]: The initial [NamedLatLng] loaded on startup, if set.
 /// * [twelveHour]: Whether timestamps display in 12-hour (`true`) or 24-hour (`false`) format.
 /// * [defaultYear]: The nullable calendar year selected by default when the app opens.
 /// * [colorScheme]: The active [MyColorScheme] palette for rendering charts.
@@ -199,13 +250,13 @@ class AppSettings {
        twelveHour = twelveHour ?? true,
        colorScheme = colorScheme ?? colorSchemes.first;
 
-  final Location? defaultLocation;
+  final NamedLatLng? defaultLocation;
   final bool twelveHour;
   final int? defaultYear;
   final MyColorScheme colorScheme;
 
   factory AppSettings.fromSaved(SharedPreferences prefs) {
-    Location? newDefaultLocation;
+    NamedLatLng? newDefaultLocation;
     bool twelveHour = true;
     int? newDefaultYear;
     MyColorScheme? newColorScheme;
@@ -217,7 +268,7 @@ class AppSettings {
     if (savedLocJsonString != null) {
       final Map<String, dynamic> savedLocJson =
           jsonDecode(savedLocJsonString) as Map<String, dynamic>;
-      newDefaultLocation = Location.fromMap(inputMap: savedLocJson);
+      newDefaultLocation = NamedLatLng.fromMap(inputMap: savedLocJson);
     }
 
     // Parse out twelveHour
@@ -259,8 +310,8 @@ class AppSettings {
     return other is AppSettings &&
         other.runtimeType == runtimeType &&
         other.defaultLocation?.name == defaultLocation?.name &&
-        other.defaultLocation?.lat == defaultLocation?.lat &&
-        other.defaultLocation?.lon == defaultLocation?.lon &&
+        other.defaultLocation?.latitude == defaultLocation?.latitude &&
+        other.defaultLocation?.longitude == defaultLocation?.longitude &&
         other.twelveHour == twelveHour &&
         other.defaultYear == defaultYear &&
         other.colorScheme == colorScheme;
@@ -811,8 +862,6 @@ List<String> inspectObject(JSObject someJsObject) {
 
   return dartKeys;
 }
-
-
 
 typedef C<T> = Consumer<T>;
 typedef S<A, S> = Selector<A, S>;

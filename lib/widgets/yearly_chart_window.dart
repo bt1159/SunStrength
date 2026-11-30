@@ -163,7 +163,7 @@ class LocationButtonRow extends StatelessWidget {
               ),
               child: Text('Change location'),
             ),
-            Selector<SavedAppSettingsNot, Location?>(
+            Selector<SavedAppSettingsNot, NamedLatLng?>(
               key: ValueKey('Reset chart to default location button, wrapped'),
               selector: (_, savedSettingsNotifier) =>
                   savedSettingsNotifier.value?.defaultLocation,

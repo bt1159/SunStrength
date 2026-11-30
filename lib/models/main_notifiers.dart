@@ -1,3 +1,4 @@
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sun_strength_app/models/helpers.dart';
@@ -5,20 +6,42 @@ import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:lat_lng_to_timezone/lat_lng_to_timezone.dart' as tzmap;
 
+/// {@template ChartSettingsNot}
+/// A [ValueNotifier] that holds the [ChartSettings] object, which contains the
+/// the settings specific to the chart/visualization currently being displayed.
+/// {@endtemplate}
+///
+/// Reference from [ChartSettings]:
+/// {@macro ChartSettings}
 class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
+  /// {@macro ChartSettingsNot}
+  ///
+  ///
+  /// Reference from [ChartSettings]:
+  ///
+  /// {@macro ChartSettings}
   ChartSettingsNot() : super(null) {
     print(
       'running CurrentChartSettingsNotifier constructor, with value?.location.name: ${value?.location.name}, value?.year: ${value?.year}, value?.timeZone.name: ${value?.timeZone.name}',
     );
   }
 
-  tz.Location getTZFromLocation(Location location) {
+  /// [bool] that records whether the user's default settings have been loaded 
+  /// yet.  Once they are defaults are loaded the first time, this is set to 
+  /// true.  From that point on, any changes to the defaults that trigger 
+  /// [updateWithInitialSaved] are ignored.
+  bool savedChartSettingsLoaded = false;
+
+  /// Method that pulls the [tz.Location], which is essentially the encoded 
+  /// timezone, from any coordinates.  Note, since [NamedLatLng] implements 
+  /// [LatLng], an input of either type can be used here.
+  tz.Location getTZFromLatLng(LatLng latLng) {
     tz.initializeTimeZones();
     tz.Location output;
 
     final String timeZoneName = tzmap.latLngToTimezoneString(
-      location.lat,
-      location.lon,
+      latLng.latitude,
+      latLng.longitude,
     );
     try {
       output = tz.getLocation(timeZoneName);
@@ -34,19 +57,26 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
     return output;
   }
 
-  bool savedChartSettingsLoaded = false;
-
-  /// Method that updates the current chart settings when the saved settings are first loaded.  After the initial load, any time after that the saved settings are updated
-  /// gets ignored.
+  /// Method that updates the current chart settings when the saved settings are 
+  /// first loaded.  Any time that the saved settings are updated after the 
+  /// initial load gets ignored by this method.
   ///
-  /// Note: the current location is updated to the saved default location, as is the year.  The chart route, however, will have the ability to quickly
-  /// toggle these back.  This entire updating structure is designed with the intent that the chart is not actually displayed until the saved settings are accessed.
-  void updateWithInitialSaved({Location? newLocation, int? newYear}) {
+  /// Note: If the location or year from the initial saved defaults load are 
+  /// different from the values that have already been saved here (somehow very 
+  /// early in this app session), the current values here are overwritten.  To 
+  /// be clear, though, the app was designed such that the chart should not 
+  /// actually be displayed at all until these initial defaults have been 
+  /// loaded.
+  /// 
+  /// WHAT DOES THIS MEAN?
+  /// The chart route, however, will have the ability to quickly
+  /// toggle these back.
+  void updateWithInitialSaved({NamedLatLng? newLocation, int? newYear}) {
     if (savedChartSettingsLoaded) return;
     if (newLocation == null) {
       value == null;
     } else {
-      final newTZ = getTZFromLocation(newLocation);
+      final newTZ = getTZFromLatLng(newLocation);
       newYear ??= tz.TZDateTime.now(tz.UTC).year;
       final newValue = ChartSettings(
         location: newLocation,
@@ -57,12 +87,20 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
     }
     savedChartSettingsLoaded = true;
     if (kDebugMode) {
-      print('CurrentChartSettingsNotifier just updated from savedChartSettings');
+      print(
+        'CurrentChartSettingsNotifier just updated from savedChartSettings',
+      );
     }
   }
 
+  /// Primary method used to update the chart's values through a single app 
+  /// session.  In general, the user does something to indicate that they want 
+  /// to change the display (e.g., click a button), that widget calls this 
+  /// function, this function updates [value] accordingly, which triggers 
+  /// [notifyListeners].  That, in turn, triggers the app elsewhere to re-run 
+  /// the calculations and update the chart/displays.
   void updateCurrentChartSettings({
-    Location? newLocation,
+    NamedLatLng? newLocation,
     int? newYear,
     tz.Location? newTimeZone,
   }) {
@@ -76,7 +114,7 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
       return;
     } else {
       if (newLocation != null) {
-        newTimeZone ??= getTZFromLocation(newLocation);
+        newTimeZone ??= getTZFromLatLng(newLocation);
       } else {
         newTimeZone ??= value?.timeZone;
       }
@@ -99,45 +137,45 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
 }
 
 /// {@template SavedSettingsNot}
-/// A [ValueNotifier] that holds the [AppSettings] object, which contains the 
+/// A [ValueNotifier] that holds the [AppSettings] object, which contains the
 /// user's defaults for how the app should operate.
-/// 
-/// This object handles the reading and writing of these defaults to 
-/// wherever they are stored between app sessions.  That means that 
-/// [SavedAppSettingsNot] must be loaded as soon as the app is loaded, so that 
-/// it can tell the app what to use for the user's saved settings.  From that 
-/// point on, any change to the user's saved defaults are sent to this object, 
+///
+/// This object handles the reading and writing of these defaults to
+/// wherever they are stored between app sessions.  That means that
+/// [SavedAppSettingsNot] must be loaded as soon as the app is loaded, so that
+/// it can tell the app what to use for the user's saved settings.  From that
+/// point on, any change to the user's saved defaults are sent to this object,
 /// which then updates the saved user settings for future sessions.
-/// 
+///
 /// Note on [_isInitialized]:
-/// Since the process of reading saved settings is asynchronous, this object is 
-/// initialized with [value] of null.  In its constructor code, it calls the 
-/// async function that loads those saved settings, overwrites [value] with 
-/// them, and then calls [notifyListeners].  Critically, when it has loaded the 
-/// saved settings and overwrites [value] the first time, it updates 
-/// [_isInitialized] to true (it had been set to false when this object was 
-/// first initialized).  [_isInitialized] can therefore be used as a tag to tell 
-/// whether this object has established contact with the saved settings yet.  
+/// Since the process of reading saved settings is asynchronous, this object is
+/// initialized with [value] of null.  In its constructor code, it calls the
+/// async function that loads those saved settings, overwrites [value] with
+/// them, and then calls [notifyListeners].  Critically, when it has loaded the
+/// saved settings and overwrites [value] the first time, it updates
+/// [_isInitialized] to true (it had been set to false when this object was
+/// first initialized).  [_isInitialized] can therefore be used as a tag to tell
+/// whether this object has established contact with the saved settings yet.
 /// From that point on, its [value] can be trusted.
-/// 
+///
 /// Note on updates and [notifyListeners]:
-/// [SavedAppSettingsNot] will call its [notifyListeners] any time the user's 
-/// default settings are changed as well as when they are loaded the first time.  
-/// Each widget consuming it must therefore decide when exactly this should 
-/// trigger a rebuild.  
-/// * Example 1: The user's [AppSettings.defaultLocation] is usually updated 
-/// after the user has already changed the current location.  That means that 
-/// updating the [AppSettings.defaultLocation] should NOT trigger the chart 
+/// [SavedAppSettingsNot] will call its [notifyListeners] any time the user's
+/// default settings are changed as well as when they are loaded the first time.
+/// Each widget consuming it must therefore decide when exactly this should
+/// trigger a rebuild.
+/// * Example 1: The user's [AppSettings.defaultLocation] is usually updated
+/// after the user has already changed the current location.  That means that
+/// updating the [AppSettings.defaultLocation] should NOT trigger the chart
 /// widgets to rebuild.
-/// * Example 2: When the user changes the toggle between displaying times in 24 
-/// hour vs. AM/PM format, it simultaneously changes [AppSettings.twelveHour] 
-/// here AND the current widget settings.  Depending on how the widget is setup, 
+/// * Example 2: When the user changes the toggle between displaying times in 24
+/// hour vs. AM/PM format, it simultaneously changes [AppSettings.twelveHour]
+/// here AND the current widget settings.  Depending on how the widget is setup,
 /// this may be time when this update should trigger a rebuild.
 /// {@endtemplate}
 class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
   /// {macro SavedSettingsNot}
-  /// Initializes with null, meaning "we don't know the state yet", but then 
-  /// calls [_loadSettingsFromStorage], which will load the settings, overwrite 
+  /// Initializes with null, meaning "we don't know the state yet", but then
+  /// calls [_loadSettingsFromStorage], which will load the settings, overwrite
   /// [value] and then call [notifyListeners].
   SavedAppSettingsNot() : super(null) {
     if (kDebugMode) {
@@ -176,11 +214,11 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
   }
 
   /// Update location and/or timezone from the selection screen.
-  /// NOTE: a null passed for either input will NOT set the setting to null.  
-  /// Instead, it will skip that setting.  In order to update one of the 
+  /// NOTE: a null passed for either input will NOT set the setting to null.
+  /// Instead, it will skip that setting.  In order to update one of the
   /// settings' values to null, use the appropriate clearXYZ() methods below.
   Future<void> updateSettings(
-    Location? newDefaultLocation,
+    NamedLatLng? newDefaultLocation,
     bool? newTwelveHour,
     int? newDefaultYear,
     MyColorScheme? newColorScheme,
@@ -236,7 +274,7 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
   }
 
   /// Update location from the selection screen
-  Future<void> updateLocation(Location newLocation) async {
+  Future<void> updateLocation(NamedLatLng newLocation) async {
     print(
       'triggered updateLocation, newLocation: $newLocation, value?.defaultLocation: ${value?.defaultLocation}',
     );
@@ -384,8 +422,8 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
     await prefs.remove('colorScheme');
   }
 
-  /// The only reason for this override is the print() tracking to know when 
-  /// [notifyListeners] has fired.  This is for debugging.  When there is no 
+  /// The only reason for this override is the print() tracking to know when
+  /// [notifyListeners] has fired.  This is for debugging.  When there is no
   /// more need for this, remove this override.
   @override
   notifyListeners() {
