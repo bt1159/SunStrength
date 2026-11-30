@@ -1,13 +1,17 @@
 import 'package:geolocator/geolocator.dart';
+
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
+
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:sun_strength_app/models/main_notifiers.dart';
 import 'package:sun_strength_app/models/helpers.dart';
+
 import 'dart:async';
+
 import 'package:google_maps/google_maps_places.dart' as gmaps_places;
 import 'package:google_maps/google_maps_core.dart' as gmaps;
 import 'package:google_maps/google_maps_geocoding.dart' as gmaps_geo;
@@ -154,8 +158,7 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
 
         request.locationBias = gmaps.CircleLiteral(
           center: centerLatLng,
-          radius:
-              distanceInMeters, // 50,000 meters = 50 km (approx. the size of Atlantic County and surroundings)
+          radius: distanceInMeters, // 50,000 meters = 50 km (approx. the size of Atlantic County and surroundings)
         );
       }
 
@@ -447,9 +450,9 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
               _isClickable = false;
               // Pass _currentPosition (LatLng) to your next 2D heatmap screen
               print("Proceeding with coordinates: $_currentPosition");
-              context
-                  .read<ChartSettingsNot>()
-                  .updateCurrentChartSettings(newLocation: _currentPosition);
+              context.read<ChartSettingsNot>().updateCurrentChartSettings(
+                newLocation: _currentPosition,
+              );
               print(
                 "Just finished updating current location CurrentChartSettingsNotifier.  About to pop or push",
               );
@@ -462,12 +465,9 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
                 Navigator.of(context).pop();
               }
               print("Just triggerred an navigator route change");
-              if (context
-                      .read<SavedSettingsNot>()
-                      .value
-                      ?.defaultLocation ==
+              if (context.read<SavedAppSettingsNot>().value?.defaultLocation ==
                   null) {
-                context.read<SavedSettingsNot>().updateLocation(
+                context.read<SavedAppSettingsNot>().updateLocation(
                   _currentPosition,
                 );
               }
@@ -500,7 +500,9 @@ class LocationAppBar extends StatelessWidget implements PreferredSizeWidget {
                       Navigator.of(context).pop();
                     } else {
                       Navigator.of(context).pushReplacement(
-                        MaterialPageRoute(builder: (_) => const ChartPageRoute()),
+                        MaterialPageRoute(
+                          builder: (_) => const ChartPageRoute(),
+                        ),
                       );
                     }
                   },

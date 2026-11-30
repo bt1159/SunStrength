@@ -50,12 +50,12 @@ class BirdsEyeWidget extends StatelessWidget {
         final AzimuthChartData azimuthChartData = generateLists(
           osSingleDay: dayDataNotifier.value,
         );
-        return Selector<SavedSettingsNot, MyColorScheme?>(
+        return Selector<SavedAppSettingsNot, MyColorScheme?>(
           selector: (_, savedAppSettingsNotifier) =>
               savedAppSettingsNotifier.value?.colorScheme,
           shouldRebuild: (previous, next) => previous?.$1 != next?.$1,
           builder: (context, myColorScheme, _) =>
-              Selector<SavedSettingsNot, bool>(
+              Selector<SavedAppSettingsNot, bool>(
                 selector: (_, savedAppSettingsNotifier) =>
                     savedAppSettingsNotifier.value?.twelveHour ?? true,
                 builder: (context, twelveHour, _) =>
@@ -621,7 +621,6 @@ class BirdsEyePainter extends CustomPainter {
         .toList();
 
     final List<Color> colors = colorVectors.map((e) => e.toColor).toList();
-    
 
     final RadialGradient solarGradient = RadialGradient(
       center: Alignment.center,

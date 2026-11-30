@@ -2,6 +2,7 @@ import 'dart:js_interop';
 import 'dart:math';
 import 'dart:ui' as ui;
 import 'dart:convert';
+
 import 'package:collection/collection.dart';
 import 'package:color_map/color_map.dart';
 import 'package:flutter/foundation.dart';
@@ -177,9 +178,18 @@ class ChartSettings {
   int get hashCode => Object.hash(location, year, timeZone, h);
 }
 
-/// This class is a container for all the settings that a user will store between app sessions.  Keep in mind
-/// that these are not necessarily the same as what is displayed in the chart currently.
+/// {@template AppSettings}
+/// This class is a container for all the settings that a user will store between app sessions.
+/// 
+/// Keep in mind that these are not necessarily the same as what is displayed in the chart currently.
+/// Key properties:
+/// * [defaultLocation]: The initial [Location] loaded on startup, if set.
+/// * [twelveHour]: Whether timestamps display in 12-hour (`true`) or 24-hour (`false`) format.
+/// * [defaultYear]: The nullable calendar year selected by default when the app opens.
+/// * [colorScheme]: The active [MyColorScheme] palette for rendering charts.
+/// {@endtemplate}
 class AppSettings {
+  /// {@macro Appsettings}
   AppSettings({
     this.defaultLocation,
     bool? twelveHour,
@@ -583,9 +593,7 @@ class ImagePainter extends CustomPainter {
 
       // 3. Create a paint object.
       // Optional: Set filterQuality to determine how pixels blend when stretched
-      final Paint paint = Paint()
-        ..filterQuality = FilterQuality
-            .medium; // Use .none for crisp pixel blocks, .medium for smooth blending
+      final Paint paint = Paint()..filterQuality = FilterQuality.medium; // Use .none for crisp pixel blocks, .medium for smooth blending
 
       // 4. Draw it stretched!
       canvas.drawImageRect(image!, src, dst, paint);
@@ -677,11 +685,11 @@ class MainScaffoldDrawer extends StatelessWidget {
           ListTile(
             onTap: () {
               final bool currentTwelveHour =
-                  context.read<SavedSettingsNot>().value?.twelveHour ?? true;
+                  context.read<SavedAppSettingsNot>().value?.twelveHour ?? true;
               if (kDebugMode) {
                 print('currentTwelveHour: $currentTwelveHour');
               }
-              context.read<SavedSettingsNot>().updateTwelveHour(
+              context.read<SavedAppSettingsNot>().updateTwelveHour(
                 !currentTwelveHour,
               );
               Navigator.of(context).pop();
@@ -704,7 +712,8 @@ class MainScaffoldDrawer extends StatelessWidget {
             title: Text('Dev only'),
             children: [
               ListTile(
-                onTap: () => context.read<SavedSettingsNot>().clearSettings(),
+                onTap: () =>
+                    context.read<SavedAppSettingsNot>().clearSettings(),
                 title: Text('Wipe defaults'),
               ),
               ListTile(
@@ -737,7 +746,7 @@ class _YearPickerTileState extends State<YearPickerTile> {
   void initState() {
     super.initState();
     int? potentialSavedYear = context
-        .read<SavedSettingsNot>()
+        .read<SavedAppSettingsNot>()
         .value
         ?.defaultYear;
     if (potentialSavedYear != null) {
@@ -765,8 +774,8 @@ class _YearPickerTileState extends State<YearPickerTile> {
         TextButton(
           onPressed: () {
             if (currentYear.year !=
-                context.read<SavedSettingsNot>().value?.defaultYear) {
-              context.read<SavedSettingsNot>().updateYear(currentYear.year);
+                context.read<SavedAppSettingsNot>().value?.defaultYear) {
+              context.read<SavedAppSettingsNot>().updateYear(currentYear.year);
             }
             Navigator.of(context).pop<bool>(true);
           },
@@ -803,7 +812,10 @@ List<String> inspectObject(JSObject someJsObject) {
   return dartKeys;
 }
 
-typedef C<T extends ChangeNotifier?> = Consumer<T>;
+
+
+typedef C<T> = Consumer<T>;
+typedef S<A, S> = Selector<A, S>;
 typedef CNP<T extends ChangeNotifier?> = ChangeNotifierProvider<T>;
 typedef CNPP<T, R extends ChangeNotifier?> = ChangeNotifierProxyProvider<T, R>;
 typedef CNPP2<T, T2, R extends ChangeNotifier?> =
@@ -1315,8 +1327,7 @@ class RowToColumnRenderObject extends RenderBox
         );
       }
 
-      double takenWidth =
-          0; // This value tracks how much width is used by children and then is used in layout out their x locations.
+      double takenWidth = 0; // This value tracks how much width is used by children and then is used in layout out their x locations.
 
       // Now that we know it will be a row, check for row-specific throw conditions
       if (expandedHChildren.isNotEmpty) {
@@ -2811,7 +2822,7 @@ extension PathDrawingSugar on Canvas {
 }
 
 extension type const SolarXFormedPosAndData._(
-  ({Offset screenPos, OrbSolValues data}) _value
+  ({Offset screenPos, OrbSolValues data}) _value,
 ) {
   const SolarXFormedPosAndData({
     required Offset screenPos,
@@ -2820,11 +2831,11 @@ extension type const SolarXFormedPosAndData._(
 
   Offset get screenPos => _value.screenPos;
   OrbSolValues get data => _value.data;
-
 }
 
 extension type const SolarPathAndPaint._(({Path path, Paint paint}) _value) {
-  const SolarPathAndPaint({required Path path, required Paint paint}) : _value = (path: path, paint: paint);
+  const SolarPathAndPaint({required Path path, required Paint paint})
+    : _value = (path: path, paint: paint);
 
   Path get path => _value.path;
   Paint get paint => _value.paint;
@@ -2866,10 +2877,7 @@ class MouseFollowingTooltipDelegate extends SingleChildLayoutDelegate {
     toolTipFormattingOffset.dy;
     // Clamp to the bottom edge
     if (y + childSize.height > size.height) {
-      y =
-          hoverBoxPosition.dy -
-          toolTipFormattingOffset.dy -
-          childSize.height;
+      y = hoverBoxPosition.dy - toolTipFormattingOffset.dy - childSize.height;
     }
 
     print('inside getPositionForChild, x: $x, y: $y');
@@ -2887,17 +2895,17 @@ class MouseFollowingTooltipDelegate extends SingleChildLayoutDelegate {
   }
 }
 
-enum CoordinateAxis (
+enum CoordinateAxis(
   final double xValue,
   final double yValue,
-  final double zValue) { 
-    posX(1,0,0),
-    negX(-1,0,0),
-    posY(0,1,0),
-    negY(0,-1,0),
-    posZ(0,0,1),
-    negZ(0,0,-1);
+  final double zValue,
+) {
+  posX(1, 0, 0),
+  negX(-1, 0, 0),
+  posY(0, 1, 0),
+  negY(0, -1, 0),
+  posZ(0, 0, 1),
+  negZ(0, 0, -1);
 
-    Vector3 get normalVector => Vector3(xValue, yValue, zValue);
-
+  Vector3 get normalVector => Vector3(xValue, yValue, zValue);
 }

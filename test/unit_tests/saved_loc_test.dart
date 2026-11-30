@@ -1,8 +1,10 @@
 import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sun_strength_app/models/main_notifiers.dart';
 import 'package:sun_strength_app/models/helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 // import 'package:mocktail/mocktail.dart';
 
 // class MockUserRepository extends Mock implements UserRepository {}
@@ -53,8 +55,7 @@ void main() {
       bool listenerCalled = false;
       SharedPreferences.setMockInitialValues({});
 
-      final SavedSettingsNot savedLocationNotifier =
-          SavedSettingsNot();
+      final SavedAppSettingsNot savedLocationNotifier = SavedAppSettingsNot();
       savedLocationNotifier.addListener(() {
         listenerCalled = true;
       });
@@ -98,8 +99,7 @@ void main() {
       final String? savedJson = prefs.getString('default_solar_location');
       print('savedJson: $savedJson');
 
-      final SavedSettingsNot savedLocationNotifier =
-          SavedSettingsNot();
+      final SavedAppSettingsNot savedLocationNotifier = SavedAppSettingsNot();
       bool listenerCalled = false;
       savedLocationNotifier.addListener(() {
         listenerCalled = true;
@@ -135,8 +135,7 @@ void main() {
   group('CurrentChartSettingsNotifier test group', () {
     test('Initial setup', () async {
       // Test that the CurrentChartSettingsNotifier is instantiated but does not have any location yet from the SavedLocationNotifier
-      final ChartSettingsNot currentChartSettingsNotifier =
-          ChartSettingsNot();
+      final ChartSettingsNot currentChartSettingsNotifier = ChartSettingsNot();
       bool listenerCalled = false;
       currentChartSettingsNotifier.addListener(() {
         listenerCalled = true;
@@ -147,8 +146,7 @@ void main() {
     });
     test('Getting SavedLocation', () async {
       // Test that the CurrentChartSettingsNotifier correctly gets initialk SavedLocation
-      final ChartSettingsNot currentChartSettingsNotifier =
-          ChartSettingsNot();
+      final ChartSettingsNot currentChartSettingsNotifier = ChartSettingsNot();
       bool listenerCalled = false;
       currentChartSettingsNotifier.addListener(() {
         listenerCalled = true;
@@ -160,8 +158,7 @@ void main() {
       // final String? savedJson = prefs.getString('default_solar_location');
       // print('savedJson: $savedJson');
 
-      final SavedSettingsNot savedLocationNotifier =
-          SavedSettingsNot();
+      final SavedAppSettingsNot savedLocationNotifier = SavedAppSettingsNot();
 
       await pumpEventQueue();
       expect(savedLocationNotifier.value?.defaultLocation != null, true);
@@ -169,13 +166,15 @@ void main() {
       expect(currentChartSettingsNotifier.savedChartSettingsLoaded, false);
       // currentChartSettingsNotifier.updateWithInitialSaved(savedLocationNotifier.value?.defaultLocation);
 
-      expect(currentChartSettingsNotifier.value?.location.name, locationPxv.name);
+      expect(
+        currentChartSettingsNotifier.value?.location.name,
+        locationPxv.name,
+      );
       expect(listenerCalled, true);
     });
     test('Loading saved and updating to something else', () async {
       // Test that CurrentChartSettingsNotifier correctly updates its location manually after it has already loaded the savedLocation.
-      final ChartSettingsNot currentChartSettingsNotifier =
-          ChartSettingsNot();
+      final ChartSettingsNot currentChartSettingsNotifier = ChartSettingsNot();
       int listenerCalledCounter = 0;
       currentChartSettingsNotifier.addListener(() {
         listenerCalledCounter++;
@@ -186,30 +185,39 @@ void main() {
       await pumpEventQueue();
       // currentChartSettingsNotifier.updateWithInitialSaved(savedLocationNotifier.value?.defaultLocation);
 
-      currentChartSettingsNotifier.updateCurrentChartSettings(newLocation: locationTest);
+      currentChartSettingsNotifier.updateCurrentChartSettings(
+        newLocation: locationTest,
+      );
       print('listenerCalledCounter: $listenerCalledCounter');
       expect(listenerCalledCounter, 2);
-      expect(currentChartSettingsNotifier.value?.location.name, locationTest.name);
+      expect(
+        currentChartSettingsNotifier.value?.location.name,
+        locationTest.name,
+      );
     });
     test('Changing location to null after a non-null', () async {
       // Test that CurrentChartSettingsNotifier correctly updates to null after having a real location
-      final ChartSettingsNot currentChartSettingsNotifier =
-          ChartSettingsNot();
+      final ChartSettingsNot currentChartSettingsNotifier = ChartSettingsNot();
       int listenerCalledCounter = 0;
       currentChartSettingsNotifier.addListener(() {
         listenerCalledCounter++;
-        print('inside currentChartSettingsNotifier, this should be running immediately after notifyListeners.  new value?.name: ${currentChartSettingsNotifier.value?.location.name}');
+        print(
+          'inside currentChartSettingsNotifier, this should be running immediately after notifyListeners.  new value?.name: ${currentChartSettingsNotifier.value?.location.name}',
+        );
       });
 
       SharedPreferences.setMockInitialValues(defaultPrefPxvMap);
 
-      final SavedSettingsNot savedLocationNotifier =
-          SavedSettingsNot();
+      final SavedAppSettingsNot savedLocationNotifier = SavedAppSettingsNot();
 
       await pumpEventQueue();
-      currentChartSettingsNotifier.updateWithInitialSaved(newLocation: savedLocationNotifier.value?.defaultLocation);
+      currentChartSettingsNotifier.updateWithInitialSaved(
+        newLocation: savedLocationNotifier.value?.defaultLocation,
+      );
 
-      currentChartSettingsNotifier.updateCurrentChartSettings(newLocation: locationTest);
+      currentChartSettingsNotifier.updateCurrentChartSettings(
+        newLocation: locationTest,
+      );
 
       // currentChartSettingsNotifier.updateWithNewLocationLocalTZ(null);
 
@@ -218,11 +226,9 @@ void main() {
 
       expect(currentChartSettingsNotifier.value, null);
     });
-    test('Testing that running update with the same location does NOT call listeners', () async { 
-
+    test('Testing that running update with the same location does NOT call listeners', () async {
       // Test that CurrentChartSettingsNotifier correctly updates its location manually after it has already loaded the savedLocation.
-      final ChartSettingsNot currentChartSettingsNotifier =
-          ChartSettingsNot();
+      final ChartSettingsNot currentChartSettingsNotifier = ChartSettingsNot();
       int listenerCalledCounter = 0;
       currentChartSettingsNotifier.addListener(() {
         listenerCalledCounter++;
@@ -230,17 +236,21 @@ void main() {
 
       SharedPreferences.setMockInitialValues(defaultPrefPxvMap);
 
-      final SavedSettingsNot savedLocationNotifier =
-          SavedSettingsNot();
+      final SavedAppSettingsNot savedLocationNotifier = SavedAppSettingsNot();
 
       await pumpEventQueue();
       // currentChartSettingsNotifier.updateWithInitialSaved(savedLocationNotifier.value?.defaultLocation);
       print('listenerCalledCounter: $listenerCalledCounter');
       final int lockedCounter = listenerCalledCounter;
-      currentChartSettingsNotifier.updateCurrentChartSettings(newLocation: savedLocationNotifier.value?.defaultLocation);
+      currentChartSettingsNotifier.updateCurrentChartSettings(
+        newLocation: savedLocationNotifier.value?.defaultLocation,
+      );
       print('listenerCalledCounter: $listenerCalledCounter');
       expect(listenerCalledCounter, lockedCounter);
-      expect(currentChartSettingsNotifier.value?.location.name, savedLocationNotifier.value?.defaultLocation?.name);
+      expect(
+        currentChartSettingsNotifier.value?.location.name,
+        savedLocationNotifier.value?.defaultLocation?.name,
+      );
     });
   });
 }

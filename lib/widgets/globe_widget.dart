@@ -3,6 +3,7 @@
 import 'dart:core';
 import 'dart:math';
 import 'dart:ui' as ui show Gradient, TextDirection;
+
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
@@ -229,7 +230,7 @@ class _GlobeVizHolderState extends State<GlobeVizHolder> {
 
   @override
   Widget build(BuildContext context) {
-    return Selector<SavedSettingsNot, MyColorScheme?>(
+    return Selector<SavedAppSettingsNot, MyColorScheme?>(
       selector: (_, savedAppSettingsNotifier) =>
           savedAppSettingsNotifier.value?.colorScheme,
       shouldRebuild: (previous, next) => previous?.$1 != next?.$1,
@@ -423,7 +424,7 @@ class _GlobeVizHolderState extends State<GlobeVizHolder> {
                                                             4,
                                                           ),
                                                     ),
-                                                    child: Selector<SavedSettingsNot, bool>(
+                                                    child: Selector<SavedAppSettingsNot, bool>(
                                                       selector:
                                                           (
                                                             _,

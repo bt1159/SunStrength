@@ -32,7 +32,7 @@ class DropdownColorschemeButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.all(kButtonTapTargetPadding),
-      child: Selector<SavedSettingsNot, MyColorScheme?>(
+      child: Selector<SavedAppSettingsNot, MyColorScheme?>(
         selector: (_, savedSettingsNotifier) =>
             savedSettingsNotifier.value?.colorScheme,
         builder: (context, colorScheme, child) => DropdownMenu<MyColorScheme>(
@@ -40,9 +40,9 @@ class DropdownColorschemeButton extends StatelessWidget {
           label: const Text('Select Color Scheme'),
           onSelected: (MyColorScheme? value) {
             if (value == null) {
-              context.read<SavedSettingsNot>().clearColorScheme();
+              context.read<SavedAppSettingsNot>().clearColorScheme();
             } else {
-              context.read<SavedSettingsNot>().updateColorScheme(value);
+              context.read<SavedAppSettingsNot>().updateColorScheme(value);
             }
           },
           dropdownMenuEntries: List<DropdownMenuEntry<MyColorScheme>>.generate(
@@ -129,12 +129,12 @@ class LocationButtonRow extends StatelessWidget {
             ElevatedButton(
               key: ValueKey('Save as default location button'),
               onPressed:
-                  (context.read<SavedSettingsNot>().value?.defaultLocation ==
+                  (context.read<SavedAppSettingsNot>().value?.defaultLocation ==
                           currentChartSettingsNotifier.value?.location ||
                       currentChartSettingsNotifier.value?.location == null)
                   ? null
                   : () async {
-                      await context.read<SavedSettingsNot>().updateLocation(
+                      await context.read<SavedAppSettingsNot>().updateLocation(
                         currentChartSettingsNotifier.value!.location,
                       );
                       if (context.mounted) {
@@ -163,7 +163,7 @@ class LocationButtonRow extends StatelessWidget {
               ),
               child: Text('Change location'),
             ),
-            Selector<SavedSettingsNot, Location?>(
+            Selector<SavedAppSettingsNot, Location?>(
               key: ValueKey('Reset chart to default location button, wrapped'),
               selector: (_, savedSettingsNotifier) =>
                   savedSettingsNotifier.value?.defaultLocation,
@@ -176,7 +176,7 @@ class LocationButtonRow extends StatelessWidget {
                     : () => currentChartSettingsNotifier
                           .updateCurrentChartSettings(
                             newLocation: context
-                                .read<SavedSettingsNot>()
+                                .read<SavedAppSettingsNot>()
                                 .value!
                                 .defaultLocation,
                           ),

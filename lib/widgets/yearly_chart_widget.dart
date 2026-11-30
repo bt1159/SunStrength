@@ -1,5 +1,6 @@
 import 'dart:core';
 import 'dart:math';
+
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
@@ -56,7 +57,7 @@ class _YearlyChartState extends State<YearlyChart> {
     // Look up data parameters safely.  First index is day, then time
     final List<OrbSolValues> osSingleDay = orbitAndSolarValuesList.sublist(
       dayIndex * 96,
-      (dayIndex + 1) * 96 + 1,  //I am adding one here so that a day's data contains the data from today at midnight until (and including) tomorrow at midnight.
+      (dayIndex + 1) * 96 + 1, //I am adding one here so that a day's data contains the data from today at midnight until (and including) tomorrow at midnight.
     );
     final double value =
         osSingleDay[timeIndex].solarStrengthsLocalRelativeToGlobalMax;
@@ -71,7 +72,9 @@ class _YearlyChartState extends State<YearlyChart> {
       timeZoneName = '';
     }
     _tooltipNotifier.value = (
-      hoverBoxPosition: chartTextLocalPosition + MouseFollowingTooltipDelegate.toolTipFormattingOffset,
+      hoverBoxPosition:
+          chartTextLocalPosition +
+          MouseFollowingTooltipDelegate.toolTipFormattingOffset,
       tooltipText12:
           '${DateFormat('d MMM yyyy h:mm a').format(hoverDateTimeRaw)} $timeZoneName\nStrength: ${(value * 100).toStringAsFixed(0)}%',
       tooltipText24:
@@ -125,7 +128,7 @@ class _YearlyChartState extends State<YearlyChart> {
               builder: (_, currentSettings, _) {
                 if (currentSettings == null) return SizedBox.shrink();
                 final (year, timeZone) = currentSettings;
-                return Selector<SavedSettingsNot, bool>(
+                return Selector<SavedAppSettingsNot, bool>(
                   selector: (_, savedSettingsNotifier) =>
                       savedSettingsNotifier.value?.twelveHour ?? true,
                   builder: (context, twelveHour, child) =>
@@ -157,7 +160,7 @@ class _YearlyChartState extends State<YearlyChart> {
                         child: GestureDetector(
                           onTap: () =>
                               context.read<DayDataNot>().value = osSingleDay,
-                          child: Selector<SavedSettingsNot, MyColorScheme?>(
+                          child: Selector<SavedAppSettingsNot, MyColorScheme?>(
                             selector: (_, savedAppSettingsNotifier) =>
                                 savedAppSettingsNotifier.value?.colorScheme,
                             shouldRebuild: (previous, next) =>
@@ -184,11 +187,11 @@ class _YearlyChartState extends State<YearlyChart> {
                 if (tooltipInfo != null) {
                   return Positioned.fill(
                     child: CustomSingleChildLayout(
-                      // CustomSingleChildLayout & an extended SingleChildLayoutDelegate are used 
-                      // to allow the tooltip's location to be calculated based on its size.  
-                      // Stock Widgets don't usually accomodate this.  Using this pait, however, 
-                      // lets you layout the child, get its size, and then set its position.  
-                      // This is all possible in a custom render widget & object, but using this 
+                      // CustomSingleChildLayout & an extended SingleChildLayoutDelegate are used
+                      // to allow the tooltip's location to be calculated based on its size.
+                      // Stock Widgets don't usually accomodate this.  Using this pait, however,
+                      // lets you layout the child, get its size, and then set its position.
+                      // This is all possible in a custom render widget & object, but using this
                       // pair avoids all the boilerplate.
                       delegate: MouseFollowingTooltipDelegate(
                         hoverBoxPosition: tooltipInfo.hoverBoxPosition,
@@ -202,7 +205,7 @@ class _YearlyChartState extends State<YearlyChart> {
                             color: Colors.black.withValues(alpha: 0.65),
                             borderRadius: BorderRadius.circular(4),
                           ),
-                          child: Selector<SavedSettingsNot, bool>(
+                          child: Selector<SavedAppSettingsNot, bool>(
                             selector: (_, savedSettingsNotifier) =>
                                 savedSettingsNotifier.value?.twelveHour ?? true,
                             builder: (_, twelveHour, _) => Stack(
@@ -791,8 +794,7 @@ class _ChartRenderObject extends RenderBox
 
 class ChartSlot {
   final String id;
-  final int?
-  index; // Allows us to dynamically generate as many slots for each String id as we need
+  final int? index; // Allows us to dynamically generate as many slots for each String id as we need
 
   const ChartSlot._(this.id, [this.index]);
 

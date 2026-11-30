@@ -1,40 +1,38 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:sun_strength_app/models/helpers.dart';
 import 'package:sun_strength_app/screens/location_selection_route.dart';
+
 import 'screens/chart_route.dart';
+
 import 'package:provider/provider.dart';
 import 'package:sun_strength_app/models/main_notifiers.dart';
 
-class CurrentIndex {
-  const CurrentIndex(this.value);
-  final int value;
-}
+// class CurrentIndex {
+//   const CurrentIndex(this.value);
+//   final int value;
+// }
 
-late final SavedSettingsNot savedSettings;
+late final SavedAppSettingsNot savedSettings;
 
 void main() {
   print('running main()');
   WidgetsFlutterBinding.ensureInitialized();
-  savedSettings = SavedSettingsNot();
+  savedSettings = SavedAppSettingsNot();
   runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
-    print('Started build method for MyApp');
+    if (kDebugMode) {
+      print('Started build method for MyApp');
+    }
     return MultiProvider(
       providers: [
-        CNP<SavedSettingsNot>.value(
-          value: savedSettings,
-        ),
-        CNPP<
-          SavedSettingsNot,
-          ChartSettingsNot
-        >(
+        CNP<SavedAppSettingsNot>.value(value: savedSettings),
+        CNPP<SavedAppSettingsNot, ChartSettingsNot>(
           create: (_) => ChartSettingsNot(),
           update: (_, savedLocationNotifier, previous) {
             if (previous == null) {
@@ -62,7 +60,7 @@ class MyApp extends StatelessWidget {
           },
         ),
       ],
-      child: Selector<SavedSettingsNot, bool>(
+      child: Selector<SavedAppSettingsNot, bool>(
         selector: (_, savedSettingsNotifier) =>
             savedSettingsNotifier.isInitialized,
         shouldRebuild: (previousIsInitialized, nextIsInitialized) =>
@@ -102,9 +100,9 @@ class MyApp extends StatelessWidget {
                 ),
               ),
               themeMode: ThemeMode.dark,
-              home: 
-              // const RowColumnTester(),
-              const InitScreen(),
+              home:
+                  // const RowColumnTester(),
+                  const InitScreen(),
             );
           }
         },

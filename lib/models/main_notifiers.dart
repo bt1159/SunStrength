@@ -26,7 +26,9 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
         'inside CurrentChartSettingsNotifier.getTZFromLocation, lat and lon have yielded a valid tz, output.name: ${output.name}',
       );
     } catch (error) {
-      print(error);
+      if (kDebugMode) {
+        print(error);
+      }
       output = tz.getLocation("America/New_York");
     }
     return output;
@@ -54,7 +56,9 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
       value = newValue;
     }
     savedChartSettingsLoaded = true;
-    print('CurrentChartSettingsNotifier just updated from savedChartSettings');
+    if (kDebugMode) {
+      print('CurrentChartSettingsNotifier just updated from savedChartSettings');
+    }
   }
 
   void updateCurrentChartSettings({
@@ -94,21 +98,55 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
   }
 }
 
-/// This Notifier is a bit different from typical.  It is NOT ALWAYS intended to trigger rebuilds for all updates.  It depends on multiple
-/// logic steps.  For instance, [_loadSettingsFromStorage] will always call [notifyListeners].  The [ChartSettingsNot], for instance
-/// needs to reuild when the default settings are initially loaded.  Even after that, when the twelveHour setting is updated, this notifier
-/// is where the current AND the default setting is saved.  So, any widgets that display time should update when the twelveHour bool is
-/// changed.  The default location, however, should NOT trigger rebuilds when it is changed by itself.  In other words, when it is updated
-/// as part of the initial load, then yes it should trigger CurrentChartSettingsNotifier to update. After that, however, when the user selects a
-/// new default location, I don't want anything to update.  Rather than being handled here in the update functions, all updates call
-/// [notifyListeners].  Instead, the widget tree itself should use context.read, Selector, or other methods to control exactly when its
-/// rebuild is triggered by this notifier.
-class SavedSettingsNot extends ValueNotifier<AppSettings?> {
-  // Initialize with null, meaning "we don't know the state yet"
-  SavedSettingsNot() : super(null) {
-    print('Starting SavedSettingsNotifier constructor');
+/// {@template SavedSettingsNot}
+/// A [ValueNotifier] that holds the [AppSettings] object, which contains the 
+/// user's defaults for how the app should operate.
+/// 
+/// This object handles the reading and writing of these defaults to 
+/// wherever they are stored between app sessions.  That means that 
+/// [SavedAppSettingsNot] must be loaded as soon as the app is loaded, so that 
+/// it can tell the app what to use for the user's saved settings.  From that 
+/// point on, any change to the user's saved defaults are sent to this object, 
+/// which then updates the saved user settings for future sessions.
+/// 
+/// Note on [_isInitialized]:
+/// Since the process of reading saved settings is asynchronous, this object is 
+/// initialized with [value] of null.  In its constructor code, it calls the 
+/// async function that loads those saved settings, overwrites [value] with 
+/// them, and then calls [notifyListeners].  Critically, when it has loaded the 
+/// saved settings and overwrites [value] the first time, it updates 
+/// [_isInitialized] to true (it had been set to false when this object was 
+/// first initialized).  [_isInitialized] can therefore be used as a tag to tell 
+/// whether this object has established contact with the saved settings yet.  
+/// From that point on, its [value] can be trusted.
+/// 
+/// Note on updates and [notifyListeners]:
+/// [SavedAppSettingsNot] will call its [notifyListeners] any time the user's 
+/// default settings are changed as well as when they are loaded the first time.  
+/// Each widget consuming it must therefore decide when exactly this should 
+/// trigger a rebuild.  
+/// * Example 1: The user's [AppSettings.defaultLocation] is usually updated 
+/// after the user has already changed the current location.  That means that 
+/// updating the [AppSettings.defaultLocation] should NOT trigger the chart 
+/// widgets to rebuild.
+/// * Example 2: When the user changes the toggle between displaying times in 24 
+/// hour vs. AM/PM format, it simultaneously changes [AppSettings.twelveHour] 
+/// here AND the current widget settings.  Depending on how the widget is setup, 
+/// this may be time when this update should trigger a rebuild.
+/// {@endtemplate}
+class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
+  /// {macro SavedSettingsNot}
+  /// Initializes with null, meaning "we don't know the state yet", but then 
+  /// calls [_loadSettingsFromStorage], which will load the settings, overwrite 
+  /// [value] and then call [notifyListeners].
+  SavedAppSettingsNot() : super(null) {
+    if (kDebugMode) {
+      print('Starting SavedSettingsNotifier constructor');
+    }
     _loadSettingsFromStorage();
-    print('finished SavedSettingsNotifier constructor');
+    if (kDebugMode) {
+      print('finished SavedSettingsNotifier constructor');
+    }
   }
 
   bool _isInitialized = false;
@@ -117,7 +155,9 @@ class SavedSettingsNot extends ValueNotifier<AppSettings?> {
   /// Load from localStorage on boot
   // CALLS NOTIFYLISTENERS
   Future<void> _loadSettingsFromStorage() async {
-    print('Starting SavedSettingsNotifier._loadSettingsFromStorage');
+    if (kDebugMode) {
+      print('Starting SavedSettingsNotifier._loadSettingsFromStorage');
+    }
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       _isInitialized = true;
@@ -130,12 +170,15 @@ class SavedSettingsNot extends ValueNotifier<AppSettings?> {
       _isInitialized = true;
     }
 
-    print('Finished SavedSettingsNotifier._loadSettingsFromStorage');
+    if (kDebugMode) {
+      print('Finished SavedSettingsNotifier._loadSettingsFromStorage');
+    }
   }
 
-  /// Update location and/or timezone from the selection screen.  NOTE: a null passed for either input will NOT setting the setting to null.
-  // Instead, it will skip that setting.
-  // CALLS NOTIFYLISTENERS
+  /// Update location and/or timezone from the selection screen.
+  /// NOTE: a null passed for either input will NOT set the setting to null.  
+  /// Instead, it will skip that setting.  In order to update one of the 
+  /// settings' values to null, use the appropriate clearXYZ() methods below.
   Future<void> updateSettings(
     Location? newDefaultLocation,
     bool? newTwelveHour,
@@ -172,7 +215,9 @@ class SavedSettingsNot extends ValueNotifier<AppSettings?> {
     if (newColorScheme != null) {
       await prefs.setString('colorScheme', newColorScheme.$1);
     }
-    print('just finished saving new settings: value: $value');
+    if (kDebugMode) {
+      print('just finished saving new settings: value: $value');
+    }
   }
 
   /// Clear all settings from memory
@@ -185,7 +230,9 @@ class SavedSettingsNot extends ValueNotifier<AppSettings?> {
     await prefs.remove('twelveHour');
     await prefs.remove('default_solar_year');
     await prefs.remove('colorScheme');
-    print('just finished clearing saved settings, value: $value');
+    if (kDebugMode) {
+      print('just finished clearing saved settings, value: $value');
+    }
   }
 
   /// Update location from the selection screen
@@ -194,10 +241,14 @@ class SavedSettingsNot extends ValueNotifier<AppSettings?> {
       'triggered updateLocation, newLocation: $newLocation, value?.defaultLocation: ${value?.defaultLocation}',
     );
     if (value?.defaultLocation == newLocation) {
-      print('decided newLocation matches old location');
+      if (kDebugMode) {
+        print('decided newLocation matches old location');
+      }
       return;
     }
-    print('decided newLocation does not match old location');
+    if (kDebugMode) {
+      print('decided newLocation does not match old location');
+    }
     final AppSettings settings = AppSettings(
       defaultLocation: newLocation,
       defaultYear: value?.defaultYear,
@@ -224,7 +275,9 @@ class SavedSettingsNot extends ValueNotifier<AppSettings?> {
 
   /// Update twelveHour from the selection screen
   Future<void> updateTwelveHour(bool twelveHour) async {
-    print('running updateTwelveHour with twelveHour: $twelveHour');
+    if (kDebugMode) {
+      print('running updateTwelveHour with twelveHour: $twelveHour');
+    }
     if (value?.twelveHour == twelveHour) {
       print(
         'inside updateTwelveHour, about to return because new value matches previous value',
@@ -259,7 +312,9 @@ class SavedSettingsNot extends ValueNotifier<AppSettings?> {
 
   /// Update year from the selection screen
   Future<void> updateYear(int newYear) async {
-    print('running updateYear with newYear: $newYear');
+    if (kDebugMode) {
+      print('running updateYear with newYear: $newYear');
+    }
     if (value?.defaultYear == newYear) {
       print(
         'inside updateYear, about to return because new value matches previous value',
@@ -292,8 +347,11 @@ class SavedSettingsNot extends ValueNotifier<AppSettings?> {
     await prefs.remove('default_solar_year');
   }
 
+  /// Update colorScheme
   Future<void> updateColorScheme(MyColorScheme newColorScheme) async {
-    print('running updateColorScheme with newYear: $newColorScheme');
+    if (kDebugMode) {
+      print('running updateColorScheme with newYear: $newColorScheme');
+    }
     if (value?.colorScheme == newColorScheme) {
       print(
         'inside updateColorScheme, about to return because new value matches previous value',
@@ -314,6 +372,7 @@ class SavedSettingsNot extends ValueNotifier<AppSettings?> {
     await prefs.setString('colorScheme', newColorScheme.$1);
   }
 
+  /// Clear colorScheme
   Future<void> clearColorScheme() async {
     final AppSettings settings = AppSettings(
       defaultLocation: value?.defaultLocation,
@@ -325,9 +384,14 @@ class SavedSettingsNot extends ValueNotifier<AppSettings?> {
     await prefs.remove('colorScheme');
   }
 
+  /// The only reason for this override is the print() tracking to know when 
+  /// [notifyListeners] has fired.  This is for debugging.  When there is no 
+  /// more need for this, remove this override.
   @override
   notifyListeners() {
-    print('running SavedSettingsNotifier.notifyListeners()');
+    if (kDebugMode) {
+      print('running SavedSettingsNotifier.notifyListeners()');
+    }
     super.notifyListeners();
   }
 }
