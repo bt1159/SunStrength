@@ -5,15 +5,16 @@ import 'dart:math';
 import 'dart:ui' as ui show Gradient, TextDirection;
 
 import 'package:collection/collection.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:color_map/color_map.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:vector_math/vector_math_64.dart' as v;
-import 'package:color_map/color_map.dart';
-import '../models/main_notifiers.dart';
-import '../models/helpers.dart';
+
 import '../models/chart_notifiers.dart';
+import '../models/helpers.dart';
+import '../models/main_notifiers.dart';
 
 class GlobeVizHolder extends StatefulWidget {
   const GlobeVizHolder({super.key});

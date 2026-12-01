@@ -1,13 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import '../models/helpers.dart';
-import '../widgets/yearly_chart_window.dart';
-import '../widgets/azimuth_widget.dart';
-
-import '../models/orbit_calcs.dart';
 
 import '../models/chart_notifiers.dart';
+import '../models/helpers.dart';
 import '../models/main_notifiers.dart';
+import '../models/orbit_calcs.dart';
+import '../widgets/azimuth_widget.dart';
+import '../widgets/yearly_chart_window.dart';
 
 /// {@template ChartHomePage}///
 /// Widget called from the main screen that contains the full chart route/page.

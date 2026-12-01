@@ -1,11 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
 import '../models/chart_notifiers.dart';
 import '../models/helpers.dart';
 import '../models/main_notifiers.dart';
 import '../screens/location_selection_route.dart';
-import 'yearly_chart_widget.dart';
 import 'color_scale_widget.dart';
+import 'yearly_chart_widget.dart';
 
 class YearlyChartWindow extends StatelessWidget {
   const YearlyChartWindow({super.key});

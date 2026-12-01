@@ -1,18 +1,17 @@
-import 'dart:ui';
-import 'dart:math';
-
-import 'package:material_ui/material_ui.dart';
-import 'package:timezone/timezone.dart' as tz;
-import '../models/main_notifiers.dart';
-import '../models/helpers.dart';
-import '../models/chart_notifiers.dart';
-import '../models/orbit_calcs.dart';
-
 import 'dart:core';
+import 'dart:math';
+import 'dart:ui';
 
 import 'package:intl/intl.dart' as intl;
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:timezone/timezone.dart' as tz;
 import 'package:vector_math/vector_math_64.dart' hide Colors;
+
+import '../models/chart_notifiers.dart';
+import '../models/helpers.dart';
+import '../models/main_notifiers.dart';
+import '../models/orbit_calcs.dart';
 
 class BirdsEyeWidget extends StatelessWidget {
   const BirdsEyeWidget({super.key});

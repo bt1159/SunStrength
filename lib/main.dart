@@ -1,12 +1,10 @@
 import 'package:material_ui/material_ui.dart';
-
-import 'models/helpers.dart';
-import 'screens/location_selection_route.dart';
-import 'screens/chart_route.dart';
-
 import 'package:provider/provider.dart';
 
+import 'models/helpers.dart';
 import 'models/main_notifiers.dart';
+import 'screens/chart_route.dart';
+import 'screens/location_selection_route.dart';
 
 late final SavedAppSettingsNot savedSettings;
 

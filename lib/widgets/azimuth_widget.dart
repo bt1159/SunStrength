@@ -2,9 +2,9 @@ import 'dart:core';
 
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../models/chart_notifiers.dart';
 import '../models/helpers.dart';
-// import 'widgets/birdseye_widget.dart';
 import 'globe_widget.dart';
 
 /// This widget contains the entire window that contains the azimuth chart.  It also therefore

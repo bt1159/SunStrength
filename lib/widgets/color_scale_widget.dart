@@ -2,9 +2,10 @@ import 'dart:core';
 import 'dart:ui' as ui;
 
 import 'package:color_map/color_map.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
 import '../models/helpers.dart';
 import '../models/main_notifiers.dart';
 

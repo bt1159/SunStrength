@@ -2,16 +2,17 @@ import 'dart:core';
 import 'dart:math';
 
 import 'package:collection/collection.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:color_map/color_map.dart';
 import 'package:flutter/rendering.dart';
-import '../models/main_notifiers.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:timezone/timezone.dart' as tz;
+
+import '../models/chart_notifiers.dart';
 import '../models/errors.dart';
 import '../models/helpers.dart';
-import '../models/chart_notifiers.dart';
-import 'package:timezone/timezone.dart' as tz;
-import 'package:intl/intl.dart';
-import 'package:provider/provider.dart';
-import 'package:color_map/color_map.dart';
+import '../models/main_notifiers.dart';
 
 /// {@template PublicChartRenderObjectWidget}
 /// Public Widget that constains the a [_ChartRenderObjectWidget] and also super-imposes the hover tooltip when showing.

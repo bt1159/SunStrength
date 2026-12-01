@@ -1,10 +1,11 @@
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:lat_lng_to_timezone/lat_lng_to_timezone.dart' as tzmap;
 import 'package:material_ui/material_ui.dart';
-import 'helpers.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
-import 'package:lat_lng_to_timezone/lat_lng_to_timezone.dart' as tzmap;
+
+import 'helpers.dart';
 
 /// {@template ChartSettingsNot}
 /// A [ValueNotifier] that holds the [ChartSettings] object, which contains the

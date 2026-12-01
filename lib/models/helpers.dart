@@ -1,21 +1,22 @@
+import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:math';
 import 'dart:ui' as ui;
-import 'dart:convert';
 
 import 'package:collection/collection.dart';
 import 'package:color_map/color_map.dart';
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:timezone/timezone.dart' as tz;
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/timezone.dart' as tz;
 import 'package:vector_math/vector_math_64.dart' hide Colors;
+
+import '../main.dart';
 import 'errors.dart';
 import 'main_notifiers.dart';
-import 'package:provider/provider.dart';
-import '../main.dart';
-import 'package:flutter/rendering.dart';
 
 const kDebugMode = false;
 

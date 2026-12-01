@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'helpers.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import 'helpers.dart';
 
 class OrbSolValuesListNot extends ValueNotifier<List<OrbSolValues>> {
   OrbSolValuesListNot(super.value, {this.lastK, this.lastcurrentChartSettings});
