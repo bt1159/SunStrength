@@ -1,16 +1,21 @@
 import 'package:material_ui/material_ui.dart';
+
 import 'models/helpers.dart';
 import 'screens/location_selection_route.dart';
-
 import 'screens/chart_route.dart';
 
 import 'package:provider/provider.dart';
+
 import 'models/main_notifiers.dart';
 
 late final SavedAppSettingsNot savedSettings;
 
 void main() {
   print('running main()');
+
+  // I don't remember the details, but this has to happen before initializing
+  // SavedAppSettingsNot(), and this  is, however, the earliest possible time
+  // to initialize SavedAppSettingsNot().
   WidgetsFlutterBinding.ensureInitialized();
   savedSettings = SavedAppSettingsNot();
   runApp(const MyApp());
@@ -24,6 +29,22 @@ void main() {
 /// progress indicator.  True: MaterialApp with [InitScreen].  This then remains
 /// the active widget tree for the remainder of this session.
 class MyApp extends StatelessWidget {
+  Widget materialAppBuilder(Widget? home) => MaterialApp(
+    title: 'TrueUV',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+    ),
+    darkTheme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: Colors.deepPurple,
+        brightness: Brightness.dark,
+      ),
+    ),
+    themeMode: ThemeMode.dark,
+    home: home,
+  );
+
   const MyApp({super.key});
 
   @override
@@ -65,43 +86,16 @@ class MyApp extends StatelessWidget {
       child: Selector<SavedAppSettingsNot, bool>(
         selector: (_, savedSettingsNotifier) =>
             savedSettingsNotifier.isInitialized,
+        // Only rebuild if it was not initialized last time but this time it is
         shouldRebuild: (previousIsInitialized, nextIsInitialized) =>
             !previousIsInitialized && nextIsInitialized,
         builder: (context, isInitialized, child) {
           if (!isInitialized) {
-            return MaterialApp(
-              title: 'TrueUV',
-              debugShowCheckedModeBanner: false,
-              theme: ThemeData(
-                colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-              ),
-              darkTheme: ThemeData(
-                colorScheme: ColorScheme.fromSeed(
-                  seedColor: Colors.deepPurple,
-                  brightness: Brightness.dark,
-                ),
-              ),
-              themeMode: ThemeMode.dark,
-              home: const Scaffold(
-                body: Center(child: CircularProgressIndicator()),
-              ),
+            return materialAppBuilder(
+              const Scaffold(body: Center(child: CircularProgressIndicator())),
             );
           } else {
-            return MaterialApp(
-              title: 'TrueUV',
-              debugShowCheckedModeBanner: false,
-              theme: ThemeData(
-                colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-              ),
-              darkTheme: ThemeData(
-                colorScheme: ColorScheme.fromSeed(
-                  seedColor: Colors.deepPurple,
-                  brightness: Brightness.dark,
-                ),
-              ),
-              themeMode: ThemeMode.dark,
-              home: const InitScreen(),
-            );
+            return materialAppBuilder(const InitScreen());
           }
         },
       ),
@@ -109,7 +103,16 @@ class MyApp extends StatelessWidget {
   }
 }
 
+/// {@template InitScreen}
+/// Once [SavedAppSettingsNot.isInitialized], the progress indicator disappears and this widget 
+/// is built to serve the rest of the app.  
+/// 
+/// This widget's primary function is to decide whether to start the user at [LocationSelectionRoute] or [ChartPageRoute] based on whether there is a saved default location in this user's saved settings.
+///  
+/// 
+/// {@endtemplate}
 class InitScreen extends StatefulWidget {
+  /// {@macro InitScreen}
   const InitScreen({super.key});
 
   @override
