@@ -26,14 +26,14 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
     );
   }
 
-  /// [bool] that records whether the user's default settings have been loaded 
-  /// yet.  Once they are defaults are loaded the first time, this is set to 
-  /// true.  From that point on, any changes to the defaults that trigger 
+  /// [bool] that records whether the user's default settings have been loaded
+  /// yet.  Once they are defaults are loaded the first time, this is set to
+  /// true.  From that point on, any changes to the defaults that trigger
   /// [updateWithInitialSaved] are ignored.
   bool savedChartSettingsLoaded = false;
 
-  /// Method that pulls the [tz.Location], which is essentially the encoded 
-  /// timezone, from any coordinates.  Note, since [NamedLatLng] implements 
+  /// Method that pulls the [tz.Location], which is essentially the encoded
+  /// timezone, from any coordinates.  Note, since [NamedLatLng] implements
   /// [LatLng], an input of either type can be used here.
   tz.Location getTZFromLatLng(LatLng latLng) {
     tz.initializeTimeZones();
@@ -57,17 +57,17 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
     return output;
   }
 
-  /// Method that updates the current chart settings when the saved settings are 
-  /// first loaded.  Any time that the saved settings are updated after the 
+  /// Method that updates the current chart settings when the saved settings are
+  /// first loaded.  Any time that the saved settings are updated after the
   /// initial load gets ignored by this method.
   ///
-  /// Note: If the location or year from the initial saved defaults load are 
-  /// different from the values that have already been saved here (somehow very 
-  /// early in this app session), the current values here are overwritten.  To 
-  /// be clear, though, the app was designed such that the chart should not 
-  /// actually be displayed at all until these initial defaults have been 
+  /// Note: If the location or year from the initial saved defaults load are
+  /// different from the values that have already been saved here (somehow very
+  /// early in this app session), the current values here are overwritten.  To
+  /// be clear, though, the app was designed such that the chart should not
+  /// actually be displayed at all until these initial defaults have been
   /// loaded.
-  /// 
+  ///
   /// WHAT DOES THIS MEAN?
   /// The chart route, however, will have the ability to quickly
   /// toggle these back.
@@ -93,11 +93,11 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
     }
   }
 
-  /// Primary method used to update the chart's values through a single app 
-  /// session.  In general, the user does something to indicate that they want 
-  /// to change the display (e.g., click a button), that widget calls this 
-  /// function, this function updates [value] accordingly, which triggers 
-  /// [notifyListeners].  That, in turn, triggers the app elsewhere to re-run 
+  /// Primary method used to update the chart's values through a single app
+  /// session.  In general, the user does something to indicate that they want
+  /// to change the display (e.g., click a button), that widget calls this
+  /// function, this function updates [value] accordingly, which triggers
+  /// [notifyListeners].  That, in turn, triggers the app elsewhere to re-run
   /// the calculations and update the chart/displays.
   void updateCurrentChartSettings({
     NamedLatLng? newLocation,
@@ -173,7 +173,7 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
 /// this may be time when this update should trigger a rebuild.
 /// {@endtemplate}
 class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
-  /// {macro SavedSettingsNot}
+  /// {@macro SavedSettingsNot}
   /// Initializes with null, meaning "we don't know the state yet", but then
   /// calls [_loadSettingsFromStorage], which will load the settings, overwrite
   /// [value] and then call [notifyListeners].

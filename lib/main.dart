@@ -7,11 +7,6 @@ import 'screens/chart_route.dart';
 import 'package:provider/provider.dart';
 import 'package:sun_strength_app/models/main_notifiers.dart';
 
-// class CurrentIndex {
-//   const CurrentIndex(this.value);
-//   final int value;
-// }
-
 late final SavedAppSettingsNot savedSettings;
 
 void main() {
@@ -21,6 +16,13 @@ void main() {
   runApp(const MyApp());
 }
 
+/// Fundamental widget of the entire app.  It serves two basic, related
+/// functions:
+/// 1) provide SavedAppSettingsNot and ChartSettingsNot
+/// 2) build the correct MaterialApp based on
+/// savedSettingsNotifier.isInitialized.  False: MaterialApp with circular
+/// progress indicator.  True: MaterialApp with [InitScreen].  This then remains
+/// the active widget tree for the remainder of this session.
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -76,8 +78,7 @@ class MyApp extends StatelessWidget {
               darkTheme: ThemeData(
                 colorScheme: ColorScheme.fromSeed(
                   seedColor: Colors.deepPurple,
-                  brightness:
-                      Brightness.dark, // <-- This does the heavy lifting
+                  brightness: Brightness.dark,
                 ),
               ),
               themeMode: ThemeMode.dark,
@@ -87,7 +88,7 @@ class MyApp extends StatelessWidget {
             );
           } else {
             return MaterialApp(
-              title: 'Flutter Demo',
+              title: 'TrueUV',
               debugShowCheckedModeBanner: false,
               theme: ThemeData(
                 colorScheme: .fromSeed(seedColor: Colors.deepPurple),
@@ -95,14 +96,11 @@ class MyApp extends StatelessWidget {
               darkTheme: ThemeData(
                 colorScheme: ColorScheme.fromSeed(
                   seedColor: Colors.deepPurple,
-                  brightness:
-                      Brightness.dark, // <-- This does the heavy lifting
+                  brightness: Brightness.dark,
                 ),
               ),
               themeMode: ThemeMode.dark,
-              home:
-                  // const RowColumnTester(),
-                  const InitScreen(),
+              home: const InitScreen(),
             );
           }
         },
@@ -129,12 +127,12 @@ class _InitScreenState extends State<InitScreen> {
           context.read<ChartSettingsNot>().value != null;
 
       if (currentSettingsNotNull) {
-        // Replaces InitScreen with ChooseXyzScreen as the base route
+        // Replaces InitScreen with ChartPageRoute as the base route
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => const ChartPageRoute()),
         );
       } else {
-        // Replaces InitScreen with ChartScreen as the base route
+        // Replaces InitScreen with LocationSelectionRoute as the base route
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
             builder: (_) => const LocationSelectionRoute(isInitialLoad: true),
