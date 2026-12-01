@@ -32,10 +32,10 @@ class ChartPageRoute extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: MultiProvider(
               providers: [
-                CNP<KNot>(create: (_) => KNot(2.0)),
-                CNPP2<KNot, ChartSettingsNot, OrbSolValuesListNot>(
+                CNP<KValueNot>(create: (_) => KValueNot(2.0)),
+                CNPP2<KValueNot, ChartSettingsNot, YearDataNot>(
                   create: (_) {
-                    return OrbSolValuesListNot(<OrbSolValues>[]);
+                    return YearDataNot(<OrbSolValues>[]);
                   },
                   update: (context, kNot, chartSettingsNot, orbSolValuesListNot) {
                     if (orbSolValuesListNot == null) {
@@ -79,7 +79,7 @@ class ChartPageRoute extends StatelessWidget {
                       ..lastcurrentChartSettings = chartSettingsNot.value;
                   },
                 ),
-                CNPP<OrbSolValuesListNot, DayDataNot>(
+                CNPP<YearDataNot, DayDataNot>(
                   create: (_) => DayDataNot(<OrbSolValues>[]),
                   update: DayDataNot.cNPPUpdateFunction,
                 ),

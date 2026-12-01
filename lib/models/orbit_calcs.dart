@@ -5,13 +5,20 @@ import 'package:vector_math/vector_math_64.dart';
 
 import 'helpers.dart';
 
-/// Angle of tilt of Earth's axis.  This is angle does not impact any calculations
-/// of Earth's orbit (e.g., mean anomaly), its revolution.  It only impacts
-/// calculations that take into account Earth's rotation around its own axis.  By
-/// definition, the direction of this tilt is exactly 90 degrees from the Vernal
-/// Equinox, and this is tied to the global coordinate system used in this app
-/// with longitude/argument of periapsis.
+/// Angle of tilt of Earth's axis, in degrees.
+/// 
+/// This angle does not impact any calculations of Earth's orbit (e.g., mean
+/// anomaly) around the sun.  It only impacts calculations that take into
+/// account Earth's rotation around its own axis.
+/// 
+/// By convention, the direction of this tilt is exactly 90 degrees from the
+/// Vernal Equinox, and this is tied to the global coordinate system used in
+/// this app with longitude/argument of periapsis.
 const double tiltDeg = 23.44;
+
+/// Angle of tilt of Earth's axis, in radians.
+/// 
+/// See also, [tiltDeg].
 final double tilt = radians(tiltDeg);
 
 /// Earth's orbital aphelion distance in km
@@ -19,6 +26,8 @@ const double rA = 152097701;
 
 /// Earth's orbital perihelion distance in km
 const double rP = 147098290;
+
+/// Earth's orbital eccentricity
 final double eccen = (rA - rP) / (rA + rP);
 
 /// Mean longitude of Earth at J2000 in degrees
@@ -42,20 +51,27 @@ final double eraJ2000VE = 4.89496121282376;
 /// Earth's average radius in km
 const double rEarth = 6371;
 
-/// Technically, this is the number of days (i.e., 24 hour periods) it takes Earth to revolve one
-/// complete rotation around the sun.  Note that, this is NOT the number of times the Earth has
-/// actually rotated around its axis during that time.  That would be this number plus one.  This
-/// is because we measure a 24 hour period as the time it takes a point on Earth's surface to
-/// rotate such that the sun returns to the same point (or, technically right ascension), but
-/// because of Earth's revolution, the Earth has already rotated more than one complete rotation
-/// around its axis in that time.
+/// Technically, this is the number of days (i.e., 24 hour periods) it takes
+/// Earth to revolve one complete rotation around the sun.  Note that, this is
+/// NOT the number of times the Earth has actually rotated around its axis
+/// during that time.  That would be this number plus one.  This is because we
+/// measure a 24 hour period as the time it takes a point on Earth's surface to
+/// rotate such that the sun returns to the same point (or, technically right
+/// ascension), but because of Earth's revolution, the Earth has already rotated
+/// more than one complete rotation around its axis in that time.
 const double yearLength = 365.242190402;
 
-/// Elevation to use in calculations.  This could later be made dynamic and looked up by lat/lon.
+/// Elevation to use in calculations.  This could later be made dynamic and
+/// looked up by lat/lon.
 const double h1 = 0;
+
+/// Mathematically maximum solar strength on Earth at 0 elevation and at the
+/// equator. This value is used as the denominator for relative solar strength
+/// values throughout the app. 
 final num maxRelativeSolarStrengthAtEquator = pow(0.7, pow(1, 0.678));
 
-/// Vector from center of the Earth to the North Pole.  Used to calculate solar azimuth angle.
+/// Vector from center of the Earth to the North Pole.  Used to calculate solar
+/// azimuth angle.
 final Vector3 reNorthPole = Vector3(rEarth * sin(tilt), 0, rEarth * cos(tilt));
 
 Iterable<OrbSolValues> calculateOrbSolValuesIter({
@@ -66,10 +82,12 @@ Iterable<OrbSolValues> calculateOrbSolValuesIter({
   required tz.Location timeZone,
   required int year,
 }) {
-  /// The convention should be that lat and lon are in degrees while latRad and lonRad are in radians
+  /// The convention should be that lat and lon are in degrees while latRad and
+  /// lonRad are in radians
   final double latRad = radians(lat.toDouble());
 
-  /// The convention should be that lat and lon are in degrees while latRad and lonRad are in radians
+  /// The convention should be that lat and lon are in degrees while latRad and
+  /// lonRad are in radians
   final double lonRad = radians(lon.toDouble());
 
   /// Midnight Jan first in the year provided and the timezone provided.
@@ -81,7 +99,8 @@ Iterable<OrbSolValues> calculateOrbSolValuesIter({
   /// Number of hours between J2000 and dateTime0
   final int initialHOffsetFromJ2000 = dateTime0.difference(date0J2000).inHours;
 
-  /// List of offsets in hours from J2000 for each 15-minute interval of the year provided
+  /// List of offsets in hours from J2000 for each 15-minute interval of the
+  /// year provided
   final Iterable<double> hOffsetsFromJ2000 = Iterable.generate(
     nDays * 24 * 4,
     (i) => initialHOffsetFromJ2000 + i / 4,
@@ -317,7 +336,8 @@ double calculateSolarAzimuthAngle({
 
   final double opNegNorthComponent = opNeg.dot(observerNorthAxis);
   final double opNegEastComponent = opNeg.dot(observerEastAxis);
-  // atan2(y, x) with (East, North) naturally gives clockwise angle from North in [-pi, pi]
+  // atan2(y, x) with (East, North) naturally gives clockwise angle from North
+  // in [-pi, pi]
   double azimuth = atan2(opNegEastComponent, opNegNorthComponent);
   if (azimuth < 0) {
     azimuth += 2 * pi;
@@ -345,8 +365,12 @@ double calculateSolarStrengthRelativeToGlobalMax({
   return solarStrengthsLocalRelativeToGlobalMax;
 }
 
-// This is super dangerous because I am creating a loop that will NEVER end if no root is found.  I am intententionally letting this go here and intend to protect against this with at a higher level somehow.  Since this is going to run SO MUCH, I want to keep this is light as possible.
-// Performance improvement would be to code the function and prime function right in instead of passing them.
+// This is super dangerous because I am creating a loop that will NEVER end if
+// no root is found.  I am intententionally letting this go here and intend to
+// protect against this with at a higher level somehow.  Since this is going to
+// run SO MUCH, I want to keep this is light as possible. Performance
+// improvement would be to code the function and prime function right in instead
+// of passing them.
 double newtonRaphson({
   required double Function(double) func,
   required double Function(double) funcPrime,
@@ -354,7 +378,8 @@ double newtonRaphson({
 }) {
   double currentGuess = initialGuess ?? 0;
 
-  //For now, use this checking logic, but I can probably just pick a constant number of times to run this and get a good enough value.
+  //For now, use this checking logic, but I can probably just pick a constant
+  //number of times to run this and get a good enough value.
   while (true) {
     final double prevGuess = currentGuess;
     currentGuess =

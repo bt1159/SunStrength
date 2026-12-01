@@ -67,7 +67,7 @@ class BirdsEyeWidget extends StatelessWidget {
                               .latitude ??
                           0,
                       builder: (context, latitude, _) {
-                        return Consumer<KNot>(
+                        return Consumer<KValueNot>(
                           builder: (context, kNotifier, _) {
                             return Padding(
                               padding: const EdgeInsets.all(40.0),

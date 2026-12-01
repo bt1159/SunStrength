@@ -140,7 +140,7 @@ class _YearlyChartState extends State<YearlyChart> {
                         leapYear: isLeapYear(year),
                         chartArrayWidget: child!,
                       ),
-                  child: Consumer<OrbSolValuesListNot>(
+                  child: Consumer<YearDataNot>(
                     builder: (context, orbitAndSolarValuesListNotifier, _) {
                       List<OrbSolValues> orbitAndSolarValuesList =
                           orbitAndSolarValuesListNotifier.value;

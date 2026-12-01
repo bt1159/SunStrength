@@ -64,7 +64,7 @@ class KButtonRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<KNot>(
+    return Consumer<KValueNot>(
       builder: (context, kNotifer, child) {
         print('Building k button row, k: ${kNotifer.value}');
         return Row(
