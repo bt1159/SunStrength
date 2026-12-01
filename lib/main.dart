@@ -14,8 +14,8 @@ void main() {
   print('running main()');
 
   // I don't remember the details, but this has to happen before initializing
-  // SavedAppSettingsNot(), and this  is, however, the earliest possible time
-  // to initialize SavedAppSettingsNot().
+  // SavedAppSettingsNot(), and this  is, however, the earliest possible time to
+  // initialize SavedAppSettingsNot().
   WidgetsFlutterBinding.ensureInitialized();
   savedSettings = SavedAppSettingsNot();
   runApp(const MyApp());
@@ -62,7 +62,9 @@ class MyApp extends StatelessWidget {
               throw 'previous CurrentChartSettingsNotifier is null';
             }
 
-            // If the saved settings were not loaded last time this was updated and now they are initialized and now it is not null, then make the current chart location & year match the defaults
+            // If the saved settings were not loaded last time this was updated
+            // and now they are initialized and now it is not null, then make
+            // the current chart location & year match the defaults
             if (!previous.savedChartSettingsLoaded &&
                 savedLocationNotifier.isInitialized &&
                 savedLocationNotifier.value != null) {
@@ -71,7 +73,11 @@ class MyApp extends StatelessWidget {
                 newYear: savedLocationNotifier.value?.defaultYear,
               );
             }
-            // The only time these two could be different is if it was already loaded previously and matched and then the user changed the year.  The point to this is that the only time a user changes the default location other than the default's initial load should NOT result in a change to the current map location.
+            // The only time these two could be different is if it was already
+            // loaded previously and matched and then the user changed the year.
+            // The point to this is that the only time a user changes the
+            // default location other than the default's initial load should NOT
+            // result in a change to the current map location.
             else if (savedLocationNotifier.value?.defaultYear !=
                 previous.value?.year) {
               return previous..updateCurrentChartSettings(
@@ -103,13 +109,14 @@ class MyApp extends StatelessWidget {
   }
 }
 
-/// {@template InitScreen}
-/// Once [SavedAppSettingsNot.isInitialized], the progress indicator disappears and this widget 
-/// is built to serve the rest of the app.  
-/// 
-/// This widget's primary function is to decide whether to start the user at [LocationSelectionRoute] or [ChartPageRoute] based on whether there is a saved default location in this user's saved settings.
-///  
-/// 
+/// {@template InitScreen} Once [SavedAppSettingsNot.isInitialized], the
+/// progress indicator disappears and this widget is built to serve the rest of
+/// the app.
+///
+/// This widget's primary function is to decide whether to start the user at
+/// [LocationSelectionRoute] or [ChartPageRoute] based on whether there is a
+/// saved default location in this user's saved settings.
+///
 /// {@endtemplate}
 class InitScreen extends StatefulWidget {
   /// {@macro InitScreen}
