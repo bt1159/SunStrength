@@ -5,8 +5,8 @@ import 'package:color_map/color_map.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
-import 'package:sun_strength_app/models/helpers.dart';
-import 'package:sun_strength_app/models/main_notifiers.dart';
+import '../models/helpers.dart';
+import '../models/main_notifiers.dart';
 
 class ColorScaleWidget extends StatelessWidget {
   const ColorScaleWidget({super.key});

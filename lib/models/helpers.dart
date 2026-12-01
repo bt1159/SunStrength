@@ -11,10 +11,10 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vector_math/vector_math_64.dart' hide Colors;
-import 'package:sun_strength_app/models/errors.dart';
-import 'package:sun_strength_app/models/main_notifiers.dart';
+import 'errors.dart';
+import 'main_notifiers.dart';
 import 'package:provider/provider.dart';
-import 'package:sun_strength_app/main.dart';
+import '../main.dart';
 import 'package:flutter/rendering.dart';
 
 const kDebugMode = false;

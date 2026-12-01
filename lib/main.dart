@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:sun_strength_app/models/helpers.dart';
-import 'package:sun_strength_app/screens/location_selection_route.dart';
+import 'models/helpers.dart';
+import 'screens/location_selection_route.dart';
 
 import 'screens/chart_route.dart';
 
 import 'package:provider/provider.dart';
-import 'package:sun_strength_app/models/main_notifiers.dart';
+import 'models/main_notifiers.dart';
 
 late final SavedAppSettingsNot savedSettings;
 

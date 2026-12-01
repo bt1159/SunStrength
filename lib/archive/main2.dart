@@ -3,9 +3,9 @@
 // import 'dart:async';
 // import 'package:material_ui/material_ui.dart';
 // import 'package:flutter/services.dart';
-// import 'package:sun_strength_app/archive/shape_render.dart';
-// import 'package:sun_strength_app/archive/shapes.dart';
-// import 'package:sun_strength_app/archive/shape_list_cn.dart';
+// import 'archive/shape_render.dart';
+// import 'archive/shapes.dart';
+// import 'archive/shape_list_cn.dart';
 // import 'package:vector_math/vector_math_64.dart' as v;
 // import 'dart:math';
 // import 'package:uuid/uuid.dart';

@@ -3,10 +3,10 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:timezone/timezone.dart' as tz;
-import 'package:sun_strength_app/models/main_notifiers.dart';
-import 'package:sun_strength_app/models/helpers.dart';
-import 'package:sun_strength_app/models/chart_notifiers.dart';
-import 'package:sun_strength_app/models/orbit_calcs.dart';
+import '../models/main_notifiers.dart';
+import '../models/helpers.dart';
+import '../models/chart_notifiers.dart';
+import '../models/orbit_calcs.dart';
 
 import 'dart:core';
 

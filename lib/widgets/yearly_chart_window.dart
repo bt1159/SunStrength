@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:sun_strength_app/models/chart_notifiers.dart';
-import 'package:sun_strength_app/models/helpers.dart';
-import 'package:sun_strength_app/models/main_notifiers.dart';
-import 'package:sun_strength_app/screens/location_selection_route.dart';
-import 'package:sun_strength_app/widgets/yearly_chart_widget.dart';
-import 'package:sun_strength_app/widgets/color_scale_widget.dart';
+import '../models/chart_notifiers.dart';
+import '../models/helpers.dart';
+import '../models/main_notifiers.dart';
+import '../screens/location_selection_route.dart';
+import 'yearly_chart_widget.dart';
+import 'color_scale_widget.dart';
 
 class YearlyChartWindow extends StatelessWidget {
   const YearlyChartWindow({super.key});

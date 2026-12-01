@@ -1,6 +1,6 @@
 // import 'package:material_ui/material_ui.dart';
 // import 'package:uuid/uuid.dart';
-// import 'package:sun_strength_app/archive/shapes.dart';
+// import 'archive/shapes.dart';
 
 // class CanvasWidget extends LeafRenderObjectWidget {
 //   final List<ThreeDShapeObject> _shapes;

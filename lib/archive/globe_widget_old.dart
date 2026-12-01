@@ -7,9 +7,9 @@
 // import 'package:provider/provider.dart';
 // import 'package:vector_math/vector_math_64.dart' as v;
 // import 'package:color_map/color_map.dart';
-// import 'package:sun_strength_app/models/main_notifiers.dart';
-// import 'package:sun_strength_app/models/helpers.dart';
-// import 'package:sun_strength_app/models/chart_notifiers.dart';
+// import 'models/main_notifiers.dart';
+// import 'models/helpers.dart';
+// import 'models/chart_notifiers.dart';
 
 // class GlobeWidget extends StatelessWidget {
 //   const GlobeWidget({super.key});

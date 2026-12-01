@@ -1,5 +1,5 @@
 // import 'package:material_ui/material_ui.dart';
-// import 'package:sun_strength_app/archive/shapes.dart';
+// import 'archive/shapes.dart';
 // import 'package:uuid/uuid.dart';
 // import 'package:vector_math/vector_math_64.dart' as v;
 

@@ -1,5 +1,5 @@
 import 'dart:math';
-import 'package:sun_strength_app/models/helpers.dart';
+import 'helpers.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:vector_math/vector_math_64.dart';
 

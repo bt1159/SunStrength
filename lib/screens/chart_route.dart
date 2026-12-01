@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:sun_strength_app/models/helpers.dart';
-import 'package:sun_strength_app/widgets/yearly_chart_window.dart';
-import 'package:sun_strength_app/widgets/azimuth_widget.dart';
+import '../models/helpers.dart';
+import '../widgets/yearly_chart_window.dart';
+import '../widgets/azimuth_widget.dart';
 
 import '../models/orbit_calcs.dart';
 
-import 'package:sun_strength_app/models/chart_notifiers.dart';
-import 'package:sun_strength_app/models/main_notifiers.dart';
+import '../models/chart_notifiers.dart';
+import '../models/main_notifiers.dart';
 
 /// {@template ChartHomePage}///
 /// Widget called from the main screen that contains the full chart route/page.

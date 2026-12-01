@@ -7,15 +7,15 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:sun_strength_app/models/main_notifiers.dart';
-import 'package:sun_strength_app/models/helpers.dart';
+import '../models/main_notifiers.dart';
+import '../models/helpers.dart';
 
 import 'dart:async';
 
 import 'package:google_maps/google_maps_places.dart' as gmaps_places;
 import 'package:google_maps/google_maps_core.dart' as gmaps;
 import 'package:google_maps/google_maps_geocoding.dart' as gmaps_geo;
-import 'package:sun_strength_app/screens/chart_route.dart';
+import 'chart_route.dart';
 
 class LocationSelectionRoute extends StatelessWidget {
   const LocationSelectionRoute({super.key, this.isInitialLoad = false});
