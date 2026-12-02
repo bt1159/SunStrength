@@ -1,3 +1,39 @@
+///{@template MA}
+///
+/// Mean anomaly, measured in radians, is a measure of how far along an orbiting
+/// object is in its orbit.  Rather than actually describing position, however,
+/// it defines the how much of the object's orbital period has elapsed since
+/// periapsis.  Mean anomaly will therefore always change linearly over time, by
+/// definition, regardless of the orbital path's eccentricity.  In other words,
+/// a mean anomaly of pi radians means that half of the object's orbital period
+/// has passed since the reference point.  That essentially means that it is
+/// halfway through its orbit, but only regarding time.  It has not necessarily
+/// traveled exactly 180 degrees around its orbit, physically.
+///
+///{@endtemplate}
+///{@template EA}
+///
+/// Eccentric anomaly, measured in radians, is a theoretical concept used only
+/// to calculate true anomaly.  Technically, eccentric anomaly measures what the
+/// actual, physical angle (i.e., true anomaly) would be if the object's orbit
+/// were circular instead of elliptical.  Since an ellipse is essentially a
+/// circle that has been squished in one direction, if you unsquished an
+/// elliptical orbit back out to be circular, EA is the instantaneoud angle that
+/// the object would be at.  That explains, intuititively, what EA is, but it
+/// also shows why EA is only useful as a means to calculate other values.  The
+/// concept, on its own, is essentially irrelevant.
+///
+///{@endtemplate}
+///{@template TA}
+///
+/// True anomaly, measured in radians, is the actual physical, geometric
+/// location of an orbiting object from periapsis.  Since this measure ignores
+/// radius, true anomaly does not change linearlly over time in an elliptical
+/// orbit.
+///
+///{@endtemplate}
+library;
+
 import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:math';
@@ -18,7 +54,7 @@ import '../main.dart';
 import 'errors.dart';
 import 'main_notifiers.dart';
 
-const kDebugMode = false;
+const kDebugMode = true;
 
 double interpolate(
   double ind0,
@@ -118,7 +154,6 @@ extension LatFix on double {
       : 90.0 - (((this + 90.0) % 360.0) - 180.0);
   double longitudeFix() => ((this + 180.0) % 360.0) - 180.0;
 }
-
 
 @immutable
 class NamedLatLng implements LatLng {
@@ -241,7 +276,7 @@ class ChartSettings {
 /// * [colorScheme]: The active [MyColorScheme] palette for rendering charts.
 /// {@endtemplate}
 class AppSettings {
-  /// {@macro Appsettings}
+  /// {@macro AppSettings}
   AppSettings({
     this.defaultLocation,
     bool? twelveHour,

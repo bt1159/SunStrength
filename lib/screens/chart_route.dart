@@ -8,10 +8,11 @@ import '../models/orbit_calcs.dart';
 import '../widgets/azimuth_widget.dart';
 import '../widgets/yearly_chart_window.dart';
 
-/// {@template ChartHomePage}///
-/// Widget called from the main screen that contains the full chart route/page.
+/// {@template ChartHomePage}/// Widget called from the main screen that
+/// contains the full chart route/page.
 ///
-/// Its only actual function is to expose the [Consumer] of the [ChartSettingsNot] to widgets below.
+/// Its only actual function is to expose the [Consumer] of the
+/// [ChartSettingsNot] to widgets below.
 ///
 /// {@endtemplate}
 class ChartPageRoute extends StatelessWidget {
@@ -40,43 +41,45 @@ class ChartPageRoute extends StatelessWidget {
                   update: (context, kNot, chartSettingsNot, orbSolValuesListNot) {
                     if (orbSolValuesListNot == null) {
                       throw 'null previous in ProxyProvider';
-                    }
-                    print(
-                      'running update for orbitAndSolarValuesListNotifier.  lastK: ${orbSolValuesListNot.lastK}, lastchart: ${orbSolValuesListNot.lastcurrentChartSettings}, this k: ${kNot.value}',
-                    );
-                    if (orbSolValuesListNot.value.isNotEmpty) {
-                      if (chartSettingsNot.value ==
-                          orbSolValuesListNot.lastcurrentChartSettings) {
-                        if (kNot.value == orbSolValuesListNot.lastK) {
-                          return orbSolValuesListNot;
-                        } else {
-                          final List<OrbSolValues> orbitAndSolarValuesList =
-                              recalculateOrbSolValuesIterNewK(
-                                h: 0,
-                                k: kNot.value,
-                                oldValues: orbSolValuesListNot.value,
-                              ).toList();
-                          return orbSolValuesListNot
-                            ..lastK = kNot.value
-                            ..value = orbitAndSolarValuesList;
-                        }
+                    } else if (orbSolValuesListNot.value.isNotEmpty &&
+                        chartSettingsNot.value ==
+                            orbSolValuesListNot.lastcurrentChartSettings) {
+                      print(
+                        'running update for orbitAndSolarValuesListNotifier.  lastK: ${orbSolValuesListNot.lastK}, lastchart: ${orbSolValuesListNot.lastcurrentChartSettings}, this k: ${kNot.value}',
+                      );
+                      if (kNot.value == orbSolValuesListNot.lastK) {
+                        return orbSolValuesListNot;
+                      } else {
+                        final List<OrbSolValues> orbitAndSolarValuesList =
+                            recalculateOrbSolValuesIterNewK(
+                              h: 0,
+                              k: kNot.value,
+                              oldValues: orbSolValuesListNot.value,
+                            ).toList();
+                        return orbSolValuesListNot
+                          ..lastK = kNot.value
+                          ..value = orbitAndSolarValuesList;
                       }
+                    } else {
+                      print(
+                        'running update for orbitAndSolarValuesListNotifier.  lastK: ${orbSolValuesListNot.lastK}, lastchart: ${orbSolValuesListNot.lastcurrentChartSettings}, this k: ${kNot.value}',
+                      );
+
+                      final List<OrbSolValues> orbitAndSolarValuesList =
+                          calculateOrbSolValuesIter(
+                            k: kNot.value,
+                            h: 0,
+                            lat: chartSettingsNot.value!.location.latitude,
+                            lon: chartSettingsNot.value!.location.longitude,
+                            timeZone: chartSettingsNot.value!.timeZone,
+                            year: chartSettingsNot.value!.year,
+                          ).toList();
+
+                      return orbSolValuesListNot
+                        ..lastK = kNot.value
+                        ..value = orbitAndSolarValuesList
+                        ..lastcurrentChartSettings = chartSettingsNot.value;
                     }
-
-                    final List<OrbSolValues> orbitAndSolarValuesList =
-                        calculateOrbSolValuesIter(
-                          k: kNot.value,
-                          h: 0,
-                          lat: chartSettingsNot.value!.location.latitude,
-                          lon: chartSettingsNot.value!.location.longitude,
-                          timeZone: chartSettingsNot.value!.timeZone,
-                          year: chartSettingsNot.value!.year,
-                        ).toList();
-
-                    return orbSolValuesListNot
-                      ..lastK = kNot.value
-                      ..value = orbitAndSolarValuesList
-                      ..lastcurrentChartSettings = chartSettingsNot.value;
                   },
                 ),
                 CNPP<YearDataNot, DayDataNot>(

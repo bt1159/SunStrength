@@ -1,3 +1,29 @@
+//Fix: I have some real problems in the math now.  I was trying to clean some
+//things up, particularly regarding longitudes, anomalies, etc.  Then, I tried
+//to clarify the coordinate system.  I thought I found two problems (using
+//Gemini): in reNorthPole and ERA, I was acting as though the X axis was the
+//First Point of Ares (or maybe the winter soltice), but it is actually the
+//perihelion.  Not much of difference.  Since then, though, Gemini has gone back
+//and forth multiple times with how to fix those things.  When should I subtract
+//or add lPeri, when to rotate by tilt axis-angle, when to add/subract pi/2,
+//etc.  Now, everything is off about 1:15 which acutally does seem to correspond
+//to about 25.9 deg, which is 2 X the 12.9 degrees I am trying to adjust for.
+//So, somehow I have a sign flipped or something.  I just need to step through
+//these things myself and maybe also look at the last working version of the math.
+
+/// 3D coordinates: All orbital calculations use the same 3D coordinate system
+/// with the following definition:
+/// *   Origin: the center of the sun, which is assumed to be
+/// stationary.
+/// * Positive X axis: Earth's perihelion
+/// * Positive Y axis: perpindicular to Earth's perihelion with direction
+///   defined by X axis, Z axis, and right-hand-rule.  As a result, at
+///   perihelion, Earth's rotation vector +z.
+/// * Positive Z axis: perpindicular to the Earth's orbital
+/// plane and such that the North Pole is pointing mostly along the positive Z
+/// axis.
+library;
+
 import 'dart:math';
 
 import 'package:timezone/timezone.dart' as tz;
@@ -6,18 +32,18 @@ import 'package:vector_math/vector_math_64.dart';
 import 'helpers.dart';
 
 /// Angle of tilt of Earth's axis, in degrees.
-/// 
+///
 /// This angle does not impact any calculations of Earth's orbit (e.g., mean
 /// anomaly) around the sun.  It only impacts calculations that take into
 /// account Earth's rotation around its own axis.
-/// 
+///
 /// By convention, the direction of this tilt is exactly 90 degrees from the
 /// Vernal Equinox, and this is tied to the global coordinate system used in
 /// this app with longitude/argument of periapsis.
 const double tiltDeg = 23.44;
 
 /// Angle of tilt of Earth's axis, in radians.
-/// 
+///
 /// See also, [tiltDeg].
 final double tilt = radians(tiltDeg);
 
@@ -31,18 +57,37 @@ const double rP = 147098290;
 final double eccen = (rA - rP) / (rA + rP);
 
 /// Mean longitude of Earth at J2000 in degrees
+///
+/// {@macro MA}
 const double lMeanDeg = 100.46435;
 
 /// Mean longitude of Earth at J2000 in radians
 final double lMean = radians(lMeanDeg);
 
-/// Longitude of perihelion at J2000 in degrees
+/// Longitude of perihelion at J2000 in degrees.  This is the geometric angle
+/// between the +X axis (i.e., the vernal equinox) and Earth's perihelion.  With
+/// this value, any angle measured from vernal equinox (i.e., a longitude) can
+/// be converted to an anomaly (i.e., measured from perihelion).
 const double lPeriDeg = 102.93735;
 
-/// Longitude of perihelion at J2000 in radians
+/// Longitude of perihelion at J2000 in radians.  This is the geometric angle
+/// between the +X axis (i.e., Earth's perihelion) and the vernal equinox.  With
+/// this value, any physical angle measured from vernal equinox (i.e., a
+/// longitude) can be converted to a true anomaly (i.e., measured from
+/// perihelion).
+///
+/// Note: mean longitude numbers given can also be converted to mean anomaly
+/// using this value.  In that case, the mean longitude is NOT technically the
+/// time-fraction of a body's orbit since it passed the first point of Ares.
+/// Since mean anomaly and true anomaly progress at different rates, the mean
+/// longitude is actually defined strictly as the mean anomaly - the longitude
+/// or perihelion.  This means that, when Earth passes the First Point of Ares,
+/// its true longitude is 0 while its mean longitude is 1.92 degrees.
 final double lPeri = radians(lPeriDeg);
 
 /// Mean anomaly at epoch in radians
+///
+/// {@macro MA}
 final double tMeanAnomalyAtEpoch = lMean - lPeri;
 
 /// Earth rotation angle at J2000 relative to Vernal Equinox in radians
@@ -67,13 +112,39 @@ const double h1 = 0;
 
 /// Mathematically maximum solar strength on Earth at 0 elevation and at the
 /// equator. This value is used as the denominator for relative solar strength
-/// values throughout the app. 
+/// values throughout the app.
 final num maxRelativeSolarStrengthAtEquator = pow(0.7, pow(1, 0.678));
 
 /// Vector from center of the Earth to the North Pole.  Used to calculate solar
-/// azimuth angle.
-final Vector3 reNorthPole = Vector3(rEarth * sin(tilt), 0, rEarth * cos(tilt));
+/// azimuth angle.  Note that the Earth's axis tilts towards the First Point of
+/// Ares and not the coordinate system's +X axis.  That is why it is then
+/// rotated about the z axis using the longitude of perihelion.
+final Vector3 reNorthPole = Quaternion.axisAngle(
+  Vector3(0, 0, 1),
+  pi / 2 - lPeri,
+).rotated(Vector3(rEarth * sin(tilt), 0, rEarth * cos(tilt)));
 
+// Vector3(rEarth * sin(tilt), 0, rEarth * cos(tilt));
+
+/// The actual function used to trigger the full year's orbital and solar
+/// calculations given the provided inputs.
+///
+/// This function calculates some values that describe the context of the
+/// calculations and set up the instant-by-instant calculations later on.  The
+/// main parameter created is [hOffsetsFromJ2000] which is an [Iterable]
+/// that defines how much time, in hours, has passed since J2000 for each
+/// instant that will get an [OrbSolValues] object in the output.  It
+/// essentially acts both to give those calculations their key, unique
+/// mathematical input and to define an [Iterable] with the correct length so
+/// that [hOffsetsFromJ2000.map] can be used to perform all the orbital and
+/// solar strength calculations for each instant with a single pass.
+///
+/// This function explicitly uses [Iterable] objets to store the
+/// instant-specific data rather than a [List] in order to let Dart optimize
+/// calculation overhead and memory usage.  In other words, do this lets Dart
+/// define the many calculations requuired for each parameter for each instant
+/// in this step but then only actually execute those many functions when they
+/// are needed, and all at once.
 Iterable<OrbSolValues> calculateOrbSolValuesIter({
   required double k,
   required double h,
@@ -106,7 +177,13 @@ Iterable<OrbSolValues> calculateOrbSolValuesIter({
     (i) => initialHOffsetFromJ2000 + i / 4,
   );
 
-  /// A custom class containing all relevant data for all of the hour offsets
+  /// The output of this method is created in a single step using
+  /// hOffsetsFromJ2000.map.  Any parameter that will be part of a resulting
+  /// [OrbSolValues] but is needed also to calculation other output parameters
+  /// is calculated first, before actually defining the [OrbSolValues] object.
+  ///
+  /// For code readability, each of the key parameters is calculated via a
+  /// seperate function, which is defined outside this scope but called here.
   final Iterable<OrbSolValues> output = hOffsetsFromJ2000.map((
     hOffsetFromJ2000,
   ) {
@@ -125,7 +202,10 @@ Iterable<OrbSolValues> calculateOrbSolValuesIter({
       lonRad: lonRad,
       earthRotationAngle: earthRotationAngle,
     );
-    final Vector3 orbitalRadius = calculateOrbitalRadius(trueAnomaly);
+    final Vector3 orbitalRadius = calculateOrbitalRadius(
+      orbitalRadiusMag,
+      trueAnomaly,
+    );
     final double solarElevationAngle = calculateSolarElevationAngle(
       latRad: latRad,
       lonRad: lonRad,
@@ -169,9 +249,62 @@ Iterable<OrbSolValues> calculateOrbSolValuesIter({
     return output;
   });
 
+  if (kDebugMode) {
+    final int firstSolticeDayIndex = output.indexed
+        .firstWhere(
+          (element) =>
+              element.$2.tzDateTime.month == 6 &&
+              element.$2.tzDateTime.day == 21,
+        )
+        .$1;
+    final List<OrbSolValues> solticeDaySubList = output.toList().sublist(
+      firstSolticeDayIndex,
+      firstSolticeDayIndex + 96,
+    );
+    final timeStringFirstLight = solticeDaySubList
+        .firstWhere((element) => element.solarElevationAngle > 0.0001)
+        .tzDateTime
+        .toString();
+    final timeStringLastLight = solticeDaySubList
+        .lastWhere((element) => element.solarElevationAngle > 0.0001)
+        .tzDateTime
+        .toString();
+    print(
+      'timeStringFirstLight: $timeStringFirstLight, timeStringLastLight: $timeStringLastLight',
+    );
+
+    final int firstTodayDayIndex = output.indexed
+        .firstWhere(
+          (element) =>
+              element.$2.tzDateTime.month == 12 &&
+              element.$2.tzDateTime.day == 2,
+        )
+        .$1;
+    final List<OrbSolValues> todayDaySubList = output.toList().sublist(
+      firstTodayDayIndex,
+      firstTodayDayIndex + 96,
+    );
+    final timeStringFirstLightToday = todayDaySubList
+        .firstWhere((element) => element.solarElevationAngle > 0.0001)
+        .tzDateTime
+        .toString();
+    final timeStringLastLightToday = todayDaySubList
+        .lastWhere((element) => element.solarElevationAngle > 0.0001)
+        .tzDateTime
+        .toString();
+    print(
+      'timeStringFirstLightToday: $timeStringFirstLightToday, timeStringLastLightToday: $timeStringLastLightToday',
+    );
+  }
+
   return output;
 }
 
+/// A function that recalculates the full year's worth of [OrbSolValues] but
+/// focuses only on the parameter(s) impacted when changing the k value.  This
+/// way, when the user updates the k value only, this function can create a new
+/// [Iterable] of [OrbSolValues] without having to repeat numerous calculations
+/// needlessly.
 Iterable<OrbSolValues> recalculateOrbSolValuesIterNewK({
   required double k,
   required double h,
@@ -192,6 +325,14 @@ Iterable<OrbSolValues> recalculateOrbSolValuesIterNewK({
   return newValues;
 }
 
+/// A function used to get a timezone-aware datetime for an instant during the
+/// year in question.  The inputs [dateTime0] and [initialHOffsetFromJ2000] are
+/// both calculated when the year's worth of data was initally created.  Using
+/// only [hOffsetFromJ2000], which is a double, this function creates a
+/// [tz.TZDateTime].
+///
+/// This is primarily intended to be called from inside
+/// [calculateOrbSolValuesIter] when mapping the output.
 tz.TZDateTime calculateTZDateTime(
   tz.TZDateTime dateTime0,
   int initialHOffsetFromJ2000,
@@ -213,25 +354,58 @@ tz.TZDateTime calculateTZDateTime(
   );
 }
 
+/// Calculates Earth rotation angle, ERA, in radians for any instant in time,
+/// given how many hours have passed since J2000.  By convention, ERA is
+/// relative to the first point of Ares.  That means that the x Axis is not 0
+/// degrees.
+///
+/// This is primarily intended to be called from inside
+/// [calculateOrbSolValuesIter] when mapping the output.
 double calculateERA(double hOffsetFromJ2000) =>
     (2 * pi * (yearLength + 1) / yearLength * (hOffsetFromJ2000 / 24) +
-            eraJ2000VE -
-            lPeri)
+            eraJ2000VE)
         .remainder(2 * pi);
 
+/// Calculates Earth's mean anomaly in radians for any instant in time given how
+/// many hours have passed since J2000.
+///
+/// This is primarily intended to be called from inside
+/// [calculateOrbSolValuesIter] when mapping the output.
+///
+/// {@macro MA}
 double calculateMeanAnomaly(double hOffsetFromJ2000) =>
     (tMeanAnomalyAtEpoch + (2 * pi) * (hOffsetFromJ2000 / (yearLength * 24)))
         .remainder(2 * pi);
 
+/// Calculates Earth's eccentric anomaly in radians for any instant in time
+/// given how many hours have passed since J2000.
+///
+/// This is primarily intended to be called from inside
+/// [calculateOrbSolValuesIter] when mapping the output.
+///
+/// {@macro EA}
 double calculateEccentricAnomaly(double meanAnomaly) => newtonRaphson(
   func: (guess) => guess - eccen * sin(guess) - meanAnomaly,
   funcPrime: (guess) => 1 - eccen * cos(guess),
   initialGuess: meanAnomaly,
 );
 
+/// Calculates Earth's true anomaly in radians for any instant in time given how
+/// many hours have passed since J2000.
+///
+/// This is primarily intended to be called from inside
+/// [calculateOrbSolValuesIter] when mapping the output.
+///
+/// {@macro TA}
 double calculateTrueAnomaly(double eccentricAnomaly) =>
     2 * atan(sqrt(rA / rP) * tan(eccentricAnomaly / 2));
 
+/// Calculates Earth's orbital radius as a scalar value, i.e., the distance
+/// between it and the sun, for any instant in time given how many hours have
+/// passed since J2000.
+///
+/// This is primarily intended to be called from inside
+/// [calculateOrbSolValuesIter] when mapping the output.
 double calculateOrbitalRadiusMag(double trueAnomaly) =>
     2 * rA * rP / (rA * (1 + cos(trueAnomaly)) + rP * (1 - cos(trueAnomaly)));
 
@@ -239,19 +413,24 @@ Vector3 calculateEarthRadius({
   required double latRad,
   required double lonRad,
   required double earthRotationAngle,
-}) => Vector3(
-  rEarth * cos(latRad) * cos(tilt) * cos(earthRotationAngle + lonRad) +
-      rEarth * sin(latRad) * sin(tilt),
-  rEarth * cos(latRad) * sin(earthRotationAngle + lonRad),
-  -rEarth * cos(latRad) * sin(tilt) * cos(earthRotationAngle + lonRad) +
-      rEarth * sin(latRad) * cos(tilt),
-);
+}) {
+  final double tiltAzimuth = pi / 2 - lPeri;
+  final double spinAngle = earthRotationAngle + lonRad - pi / 2;
+  final relativeToAres = Vector3(
+    rEarth * cos(latRad) * cos(tilt) * cos(spinAngle) +
+        rEarth * sin(latRad) * sin(tilt),
+    rEarth * cos(latRad) * sin(spinAngle),
+    -rEarth * cos(latRad) * sin(tilt) * cos(spinAngle) +
+        rEarth * sin(latRad) * cos(tilt),
+  );
+  return Quaternion.axisAngle(
+    Vector3(0, 0, 1),
+    tiltAzimuth,
+  ).rotated(relativeToAres);
+}
 
-Vector3 calculateOrbitalRadius(double trueAnomaly) => Vector3(
-  ((rA + rP) / 2) * cos(trueAnomaly) - ((rA - rP) / 2),
-  sqrt(rA * rP) * sin(trueAnomaly),
-  0,
-);
+Vector3 calculateOrbitalRadius(double rMag, double trueAnomaly) =>
+    Vector3(rMag * cos(trueAnomaly), rMag * sin(trueAnomaly), 0);
 
 double calculateSolarElevationAngleTrig({
   required double latRad,
