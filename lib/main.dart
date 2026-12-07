@@ -1,14 +1,10 @@
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:timezone/timezone.dart' as tz;
-import 'package:vector_math/vector_math_64.dart' as v;
 
 import 'models/helpers.dart';
 import 'models/main_notifiers.dart';
 import 'screens/chart_route.dart';
 import 'screens/location_selection_route.dart';
-import 'models/orbit_calcs.dart';
 
 late final SavedAppSettingsNot savedSettings;
 
@@ -108,94 +104,6 @@ class MyApp extends StatelessWidget {
           }
         },
       ),
-    );
-  }
-}
-
-class CalcTester extends StatefulWidget {
-  const CalcTester({super.key});
-
-  @override
-  State<CalcTester> createState() => _CalcTesterState();
-}
-
-class _CalcTesterState extends State<CalcTester> {
-  List<dynamic> inputList = [];
-  List<OrbSolValues> outputList = [];
-
-  void reRunCalc() {
-    final tz.Location tzLocation = ChartSettingsNot.getTZFromLatLng(
-      LatLng(40, -70),
-    );
-    final List<OrbSolValues> fullList = calculateOrbSolValuesIter(
-      k: 2.0,
-      h: 0,
-      lat: 40,
-      lon: -40,
-      timeZone: tzLocation,
-      year: 2026,
-    ).toList();
-
-    // final List<OrbSolValues> filteredList = fullList
-    //     .where(
-    //       (element) =>
-    //           element.tzDateTime.day == 1 ||
-    //           (element.tzDateTime.month == 6 && element.tzDateTime.day == 21),
-    //     )
-    //     .toList();
-    setState(() {
-      outputList = fullList;
-    });
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    reRunCalc();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView.builder(
-      itemCount: outputList.length + 2,
-      itemBuilder: (context, index) {
-        if (index == 0) {
-          return ElevatedButton(
-            onPressed: reRunCalc,
-            child: Text('Re-run calcs'),
-          );
-        } else if (index == 1) {
-          return Row(
-            children: [
-              SizedBox(width: 400, child: SelectableText('DateTime')),
-              SizedBox(width: 200, child: SelectableText('Azimuth')),
-              SizedBox(width: 200, child: SelectableText('Elevation')),
-            ],
-          );
-        } else {
-          final OrbSolValues values = outputList[index - 2];
-          return Row(
-            children: [
-              SizedBox(
-                width: 400,
-                child: SelectableText(values.tzDateTime.toString()),
-              ),
-              SizedBox(
-                width: 200,
-                child: SelectableText(
-                  v.degrees(values.solarAzimuthAngle).toString(),
-                ),
-              ),
-              SizedBox(
-                width: 200,
-                child: SelectableText(
-                  v.degrees(values.solarElevationAngle).toString(),
-                ),
-              ),
-            ],
-          );
-        }
-      },
     );
   }
 }

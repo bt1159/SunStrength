@@ -11,7 +11,6 @@ library;
 
 import 'dart:math';
 
-import 'package:collection/collection.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:vector_math/vector_math_64.dart';
 

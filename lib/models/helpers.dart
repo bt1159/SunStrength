@@ -54,33 +54,25 @@ import '../main.dart';
 import 'errors.dart';
 import 'main_notifiers.dart';
 
+/// Flag used throughout the app to toggle extra printing to console.
 const kDebugMode = true;
 
-double interpolate(
-  double ind0,
-  double dep0,
-  double ind1,
-  double dep1,
-  double ind2,
-) {
-  return (dep1 - dep0) / (ind1 - ind0) * (ind2 - ind0) + dep0;
-}
-
+/// Plenty of accuracy to define list of leap years
 bool isLeapYear(int y) => (y % 4 == 0) && (y % 100 != 0 || y % 400 == 0);
 
+/// Sets default [MyColorScheme] as backup throughout app
 final MyColorScheme constMyColorScheme = colorSchemes.first;
-// final Colormap constColorMap = Colormaps.magma;
-// final Colormap colormap = Colormaps.inferno;
 
-/// Outputs a vector with four [double] values from 0 to 255 representing r, g, b, a.  [strength] must be between 0 and 1, inclusive.
+/// Outputs a vector with four [double] values from 0 to 255 representing r, g,
+/// b, a.  [strength] must be between 0 and 1, inclusive.
 Vector4 colorValuesFromMap(
   double strength, [
   bool debug = false,
   Colormap? colormap,
 ]) {
-  // void colorTest(double strength) {
+  strength = strength.clamp(0, 1);
   final Colormap localColorMap = colormap ?? constMyColorScheme.$2;
-  final Vector4 vector = localColorMap(strength.clamp(0, 1));
+  final Vector4 vector = localColorMap(strength);
   final double r = vector.x * 255;
   final double g = vector.y * 255;
   final double b = vector.z * 255;
@@ -106,6 +98,8 @@ Vector4 colorValuesFromMap(
   return output;
 }
 
+/// Method that looks up a color according to [colormap] and [strength] and
+/// outputs the appropriate [Uint8List] byte to define that color.
 Uint8List pixelByte(double strength, Colormap? colormap, [bool debug = false]) {
   if (debug) {
     if (kDebugMode) {
@@ -146,15 +140,21 @@ Uint8List pixelByte(double strength, Colormap? colormap, [bool debug = false]) {
   return output;
 }
 
-typedef LocationCallback = void Function({required NamedLatLng location});
-
 extension LatFix on double {
+  /// Method that converts latitudes in degrees that are in the incorrect range
+  /// for this app
   double latitudeFix() => ((this + 90.0) % 360.0) - 180.0 < 0
       ? 90.0 + (((this + 90.0) % 360.0) - 180.0)
       : 90.0 - (((this + 90.0) % 360.0) - 180.0);
+  
+  /// Method that converts longitudes in degrees that are in the incorrect range
+  /// for this app
   double longitudeFix() => ((this + 180.0) % 360.0) - 180.0;
 }
 
+/// Wrapper class that holds a latitude and longitude along with the name
+/// associated with that place.  The class also provides convenience methods
+/// that read or write this information in various formats
 @immutable
 class NamedLatLng implements LatLng {
   const NamedLatLng({
@@ -214,25 +214,27 @@ class NamedLatLng implements LatLng {
   Object toJson() => toMap;
 }
 
-/// {@template ChartSettings}
-/// A container for the settings specific to the chart/visualization currently
-/// being displayed.
+/// {@template ChartSettings} 
+/// 
+/// A container for the inputs driving the
+/// visualization(s) currently being displayed.
 ///
 /// When first loading the app, these are updated from the user's saved
 /// defaults.  After that, the user can change these at will, completely
 /// independently from the saved defaults.  These settings are meant to describe
-/// the data currently being displayed not settings for how to display it.  This
-/// does not, therefore, contain the [twelveHour] boolean, but it does contain
-/// [timeZone].
+/// the data currently being displayed rather than settings for how that data is
+/// displayed.  This object does not, therefore, contain the
+/// [AppSettings.twelveHour] boolean, but it does contain [timeZone].
 ///
-/// Equality:
-/// Overrides [operator ==] and [hashCode] to use value-based equality over
-/// [location], [year], and [timeZone] rather than instance identity.
+/// Equality: Overrides [operator ==] and [hashCode] to use value-based equality
+/// using [location], [year], and [timeZone] rather than instance identity.
 ///
 /// Key properties:
-/// * [location]
+/// * [location] [NamedLatLng] that defines the current place on Earth selected
 /// * [year]
-/// * [timeZone]
+/// * [timeZone] [tz.Location] associated with this [location].  Rather than a
+///   specific UTC offset, this allows the timezone to fluctuate throughout the
+///   year however it is appropriate for that [tz.Location]
 ///
 /// {@endtemplate}
 class ChartSettings {
@@ -263,16 +265,22 @@ class ChartSettings {
 }
 
 /// {@template AppSettings}
+/// 
 /// This class is a container for all the settings that a user will store
 /// between app sessions.
 ///
 /// Keep in mind that these are not necessarily the same as what is displayed in
-/// the chart currently.
+/// the chart currently.  Currently, [defaultYear] and [defaultLocation] are the
+/// two that can currently be different in the visualization vs. the saved
+/// defaults.  For the others, when the user changes them for the current
+/// session, it automatically saves them as the new default.
 ///
 /// Key properties:
 /// * [defaultLocation]: The initial [NamedLatLng] loaded on startup, if set.
-/// * [twelveHour]: Whether timestamps display in 12-hour (`true`) or 24-hour (`false`) format.
-/// * [defaultYear]: The nullable calendar year selected by default when the app opens.
+/// * [twelveHour]: Whether timestamps display in 12-hour (`true`) or 24-hour
+///       (`false`) format.
+/// * [defaultYear]: The nullable calendar year selected by default when the app
+///       opens.
 /// * [colorScheme]: The active [MyColorScheme] palette for rendering charts.
 /// {@endtemplate}
 class AppSettings {
@@ -358,20 +366,21 @@ class AppSettings {
       Object.hash(defaultLocation, twelveHour, defaultYear, colorScheme);
 }
 
-typedef TimedOrbitData =
-    Iterable<({double earthRotationAngle, double trueAnomaly})>;
-
-/// [Future] function that actually generates the sun strength chart image given the data point.  That image is actually returned
-/// inside of an [ChartImageContainer].  This [Future] is called, received, and handled by [HeatMap].
+/// [Future] function that generates the sun strength chart [ui.Image] given the
+/// data points.  Sometimes, this [ui.Image] is wrapped inside of a
+/// [ChartImageContainer] in the [generateColorImageInContainer] method.
 ///
-/// The main work of this function is to receive the long, one-dimensional list of [double] sun strength values, reshape them into
-/// the correct rows and columns, then convert them into the correct color bytes, and then create an [ui.Image] from that
-/// two-dimensional list of color bytes.
+/// The main work of this function is to receive the long, one-dimensional list
+/// of [double] sun strength values, reshape them into the correct rows and
+/// columns, convert them into the correct color bytes, and then create an
+/// [ui.Image] from that two-dimensional list of color bytes.
 ///
-/// Note: [orbitAndSolarValuesList] should be order as if it were a Iterable&ltIterable&ltdouble&gt&gt that has been flattened where each
-/// inner list is a vertical column of pixels.  In those vertical lists of pixels, the bottom-most pixel is first.  The left-most
-/// column of pixels is first.  This ordering is driven by the calculation of solar strength where the morning is at the bottom of
-/// the chart.
+/// Note: [orbitAndSolarValuesList] should be ordered as if it were a
+/// Iterable&lt;Iterable&lt;double&gt;&gt; that has been flattened where each
+/// inner list is a vertical column of pixels.  In those vertical lists of
+/// pixels, the bottom-most pixel is first.  The left-most column of pixels is
+/// first.  This ordering is driven by the calculation of solar strength where
+/// the morning is at the bottom of the chart.
 Future<({ui.Image image, List<List<double>> rawMatrixData})>
 generateColorImage({
   required List<OrbSolValues> orbitAndSolarValuesList,
@@ -395,18 +404,19 @@ generateColorImage({
   int horIndex = -1;
   int vertIndex = 0;
 
-  // 2. Iterate once. This triggers the lazy evaluation item-by-item.
-  // Memory overhead remains incredibly low because we don't store intermediate lists.
+  // 2. Iterate once. This triggers the lazy evaluation item-by-item. Memory
+  // overhead remains incredibly low because we don't store intermediate lists.
   for (final OrbSolValues orbitAndSolarValues in orbitAndSolarValuesList) {
     final double strength =
         orbitAndSolarValues.solarStrengthsLocalRelativeToGlobalMax;
-    // For rawMatrixData, x will index the outer list, or day, and y will index each inner list, or time.
+    // For rawMatrixData, x will index the outer list, or day, and y will index
+    // each inner list, or time.
     if (vertIndex == 0) {
       horIndex++;
     }
 
-    // Invert Y because ui.decodeImageFromPixels expects Y=0 at the TOP,
-    // but your math treats midnight morning as the BOTTOM.
+    // Invert Y because ui.decodeImageFromPixels expects Y=0 at the TOP, but
+    // your math treats midnight morning as the BOTTOM.
     int vertIndexReversed = pixelHeight - 1 - vertIndex;
 
     // Calculate the exact target starting byte in row-major order
@@ -488,11 +498,12 @@ Future<ChartImageContainer> generateColorImageInContainer({
 
 /// {@template ImageContainer}
 ///
-/// Lightweight wrapper widget that pairs an [ui.Image], [image], along with the data explaining whether
-/// this image is of a leap year, [leapYear], and also along with the raw data points, [rawMatrixData].
+/// Lightweight wrapper widget that pairs an [ui.Image], [image], along with the
+/// data explaining whether this image is of a leap year, [leapYear], and also
+/// along with the raw data points, [rawMatrixData].
 ///
-/// [image] will get used by the [HeatMapPainter].  [rawMatrixData] will get passed to
-/// [ChartWidget] and used to fill out the hover text.
+/// [image] will get used by the [HeatMapPainter].  [rawMatrixData] will get
+/// passed to [ChartWidget] and used to fill out the hover text.
 ///
 /// {@endtemplate}
 class ChartImageContainer {
@@ -537,8 +548,8 @@ final MyColorSchemes colorSchemes = [
 /// J2000
 final tz.TZDateTime date0J2000 = tz.TZDateTime.utc(2000, 1, 1, 12, 0, 0);
 
-/// {@template OrbSolValues}
-/// The final solar strength and all the supporting orbital values for a single moment
+/// {@template OrbSolValues} The final solar strength and all the supporting
+/// orbital values for a single moment
 /// {@endtemplate}
 class OrbSolValues {
   /// {@macro OrbSolValues}
@@ -654,8 +665,9 @@ class OrbSolValues {
 
 /// {@template ImagePainter}
 ///
-/// This widget takes an [ui.Image] object as an input actually "paints" that into a widget.
-/// This way, this widget is given a canvas and a size and applies the [image] to that.
+/// This widget takes an [ui.Image] object as an input actually "paints" that
+/// into a widget. This way, this widget is given a canvas and a size and
+/// applies the [image] to that.
 ///
 /// {@endtemplate}
 class ImagePainter extends CustomPainter {
@@ -675,11 +687,12 @@ class ImagePainter extends CustomPainter {
         image!.height.toDouble(),
       );
 
-      // 2. Define the full layout bounds allocated to your CustomPaint (600x300)
+      // 2. Define the full layout bounds allocated to your CustomPaint
+      //    (600x300)
       final Rect dst = Rect.fromLTWH(0, 0, size.width, size.height);
 
-      // 3. Create a paint object.
-      // Optional: Set filterQuality to determine how pixels blend when stretched
+      // 3. Create a paint object. Optional: Set filterQuality to determine how
+      // pixels blend when stretched
       final Paint paint = Paint()..filterQuality = FilterQuality.medium; // Use .none for crisp pixel blocks, .medium for smooth blending
 
       // 4. Draw it stretched!
@@ -712,8 +725,8 @@ extension TZDateTimeOnHour on tz.TZDateTime {
   }
 }
 
-/// Calculates two points (p1, p2) centered on [centerPoint],
-/// aligned with [circleCenter], with a total length of [strokeWidth].
+/// Calculates two points (p1, p2) centered on [centerPoint], aligned with
+/// [circleCenter], with a total length of [strokeWidth].
 ({Offset p1, Offset p2}) calculateSegment({
   required Offset centerPoint,
   required Offset circleCenter,
@@ -906,33 +919,37 @@ typedef CNPP<T, R extends ChangeNotifier?> = ChangeNotifierProxyProvider<T, R>;
 typedef CNPP2<T, T2, R extends ChangeNotifier?> =
     ChangeNotifierProxyProvider2<T, T2, R>;
 
-/// {@template FlexibleSometimesWidget}
-/// This widget is inteded to be a child of a [RowToColumnRenderWidget].  It allows its
-/// child widget to be flexible in the Row layout, the Column layout, both, or neither.
+/// {@template FlexibleSometimesWidget} This widget is inteded to be a child of
+/// a [RowToColumnRenderWidget].  It allows its child widget to be flexible in
+/// the Row layout, the Column layout, both, or neither.
 ///
 /// {@endtemplate}
 class FlexibleSometimesWidget
     extends ParentDataWidget<RowToColumnRenderParentData> {
-  /// The flex value when this widget is laid out horizontally.  This is ignored if rowColumnCutoffWidth or maxWidthRow is set.
+  /// The flex value when this widget is laid out horizontally.  This is ignored
+  /// if rowColumnCutoffWidth or maxWidthRow is set.
   final int flexH;
 
-  /// The FlexFit setting when this widget is laid out horizontally.  This is ignored if rowColumnCutoffWidth or maxWidthRow is set.
+  /// The FlexFit setting when this widget is laid out horizontally.  This is
+  /// ignored if rowColumnCutoffWidth or maxWidthRow is set.
   final FlexFit? fitH;
 
-  /// The flex value when this widget is laid out vertically.  This is never ignored.
+  /// The flex value when this widget is laid out vertically.  This is never
+  /// ignored.
   final int flexV;
 
-  /// The FlexFit setting when this widget is laid out vertically.  This is never ignored.
+  /// The FlexFit setting when this widget is laid out vertically.  This is
+  /// never ignored.
   final FlexFit? fitV;
 
-  /// Theoretically, a manually set minimum width this widget needs before it triggers a
-  /// column layout.  The widget could easily be laid out than this if it requests to be.
-  /// Setting this causes flexH and fitH to be ignored.
+  /// Theoretically, a manually set minimum width this widget needs before it
+  /// triggers a column layout.  The widget could easily be laid out than this
+  /// if it requests to be. Setting this causes flexH and fitH to be ignored.
   final double? rowColumnCutoffWidth;
 
-  /// An artificial cap on the width of this widget when laid out in a row.  Even if it
-  /// asks to be more, it will not be allowed to be, when laid out in a row.
-  /// Setting this causes flexH and fitH to be ignored.
+  /// An artificial cap on the width of this widget when laid out in a row.
+  /// Even if it asks to be more, it will not be allowed to be, when laid out in
+  /// a row. Setting this causes flexH and fitH to be ignored.
   final double? maxWidthRow;
 
   const FlexibleSometimesWidget.minMax({
@@ -965,14 +982,14 @@ class FlexibleSometimesWidget
        rowColumnCutoffWidth = null,
        maxWidthRow = null;
 
-  /// This method updates the parentData member of the passed renderObject according to
-  /// this widget's values.  The [RenderObject] passed to this method is that created
-  /// by this widget's child widget.  This method, however, is called by parent
-  /// [RowToColumnRenderObject].
+  /// This method updates the parentData member of the passed renderObject
+  /// according to this widget's values.  The [RenderObject] passed to this
+  /// method is that created by this widget's child widget.  This method,
+  /// however, is called by parent [RowToColumnRenderObject].
   @override
   void applyParentData(RenderObject renderObject) {
-    // This is where the magic happens.
-    // This method is called automatically by the framework.
+    // This is where the magic happens. This method is called automatically by
+    // the framework.
 
     // 1. Grab the child's ParentData object and cast it to your custom type
     final RowToColumnRenderParentData parentData =
@@ -1019,34 +1036,39 @@ class FlexibleSometimesWidget
     }
   }
 
-  // (Optional but highly recommended)
-  // This tells Flutter to throw a helpful error if a developer tries to use
-  // this widget outside of your specific custom MultiChildRenderObjectWidget.
+  // (Optional but highly recommended) This tells Flutter to throw a helpful
+  // error if a developer tries to use this widget outside of your specific
+  // custom MultiChildRenderObjectWidget.
   @override
   Type get debugTypicalAncestorWidgetClass => RowToColumnRenderWidget;
 }
 
-/// {@template RowToColumnRenderWidget}
-/// Widget associated with [RowToColumnRenderObject].  All parameters passed through directly,
-/// or nearly so, to that Render Object.
+/// {@template RowToColumnRenderWidget} Widget associated with
+/// [RowToColumnRenderObject].  All parameters passed through directly, or
+/// nearly so, to that Render Object.
 ///
-/// This widget is designed to lay its children out in a simulated [Row] if there is enough
-/// width available.  If not, it lays them out similar to a [Column].
+/// This widget is designed to lay its children out in a simulated [Row] if
+/// there is enough width available.  If not, it lays them out similar to a
+/// [Column].
 ///
-/// Because of these two potential layout options, there are two sets of the typical Row/Column
-/// configuring parameters, [MainAxisAlignment], [MainAxisSize], [CrossAxisAlignment], and spacing.
+/// Because of these two potential layout options, there are two sets of the
+/// typical Row/Column configuring parameters, [MainAxisAlignment],
+/// [MainAxisSize], [CrossAxisAlignment], and spacing.
 ///
-/// Any standard widget can be used as a child, but subclasses of [Flexible] will not work the
-/// way they would in a Row or Column.  Instead, for widgets that shoudl be flexible or are sometimes
-/// flexible, use [FlexibleSometimesWidget].
+/// Any standard widget can be used as a child, but subclasses of [Flexible]
+/// will not work the way they would in a Row or Column.  Instead, for widgets
+/// that shoudl be flexible or are sometimes flexible, use
+/// [FlexibleSometimesWidget].
 ///
-/// I am having a problem with the design of this widget and how it uses FlexibleSometimesWidgets.
-/// The problem is, when there is more space then needed by the rigidH children and the sum of the
-/// rowCutOffs, how do I allocate that extra width?  All to the min maxes AND THEN the flexibles?
-/// That seems weird, but maybe that makes sense.  Also, if there is more width than required by
-/// the cut offs, how do I allocate that width to just the min maxes?  I will assume, for now, they
-/// will all get an equal portion.  But, is it that they will all grow the percentage or they will
-/// all get an equal number of pixels?
+/// I am having a problem with the design of this widget and how it uses
+/// FlexibleSometimesWidgets. The problem is, when there is more space then
+/// needed by the rigidH children and the sum of the rowCutOffs, how do I
+/// allocate that extra width?  All to the min maxes AND THEN the flexibles?
+/// That seems weird, but maybe that makes sense.  Also, if there is more width
+/// than required by the cut offs, how do I allocate that width to just the min
+/// maxes?  I will assume, for now, they will all get an equal portion.  But, is
+/// it that they will all grow the percentage or they will all get an equal
+/// number of pixels?
 ///
 /// {@endtemplate}
 class RowToColumnRenderWidget extends MultiChildRenderObjectWidget {
@@ -1159,8 +1181,9 @@ class RowToColumnRenderParentData extends FlexParentData {
   }
 }
 
-/// {@template RowToColumnRenderObject}
-/// Render Object configured by [RowToColumnRenderWidget].  All parameters passed directly, or nearly so, from that widget to that Render Object.
+/// {@template RowToColumnRenderObject} Render Object configured by
+/// [RowToColumnRenderWidget].  All parameters passed directly, or nearly so,
+/// from that widget to that Render Object.
 /// {@endtemplate}
 class RowToColumnRenderObject extends RenderBox
     with
@@ -1240,7 +1263,9 @@ class RowToColumnRenderObject extends RenderBox
     markNeedsLayout();
   }
 
-  /// This method is critical.  This makes sure that any child of this render object whose ParentData is not already a RowToColumnParentData becomes one now.  I have already made sure
+  /// This method is critical.  This makes sure that any child of this render
+  /// object whose ParentData is not already a RowToColumnParentData becomes one
+  /// now.  I have already made sure
   @override
   void setupParentData(RenderBox child) {
     if (child.parentData is! RowToColumnRenderParentData) {
@@ -1268,8 +1293,8 @@ class RowToColumnRenderObject extends RenderBox
     RenderBox? child = firstChild;
     int totalFlexH = 0;
 
-    // Lists to keep track of who is who
-    /// These children are laid out simply and directly.
+    // Lists to keep track of who is who / These children are laid out simply
+    //and directly.
     List<RenderBox> rigidHChildren = [];
 
     /// These children are flexible with flexfit loose when in a row layout.
@@ -1284,9 +1309,10 @@ class RowToColumnRenderObject extends RenderBox
       ...expandedHChildren,
     ];
 
-    /// These children have either a rowColumnCutoffWidth or a maxWidthRow.  A rowColumnCutoffWidth is a
-    /// minimum width that, if they are only allowed less width, they force this Render object to layout
-    /// as a column.  A maxWidthRow defines that max width this child should be allowed to have
+    /// These children have either a rowColumnCutoffWidth or a maxWidthRow.  A
+    /// rowColumnCutoffWidth is a minimum width that, if they are only allowed
+    /// less width, they force this Render object to layout as a column.  A
+    /// maxWidthRow defines that max width this child should be allowed to have
     /// regardless of how much is available.
     List<RenderBox> minMaxHChildren = [];
 
@@ -1305,14 +1331,12 @@ class RowToColumnRenderObject extends RenderBox
         minMaxHChildren.add(child);
       } else if (childParentData.fitH == FlexFit.loose &&
           childParentData.flexH > 0) {
-        // This child is wrapped in Expanded/Flexible.
-        // DO NOT lay it out yet.
+        // This child is wrapped in Expanded/Flexible. DO NOT lay it out yet.
         looseHChildren.add(child);
         totalFlexH += childParentData.flexH;
       } else if (childParentData.fitH == FlexFit.tight &&
           childParentData.flexH > 0) {
-        // This child is wrapped in Expanded/Flexible.
-        // DO NOT lay it out yet.
+        // This child is wrapped in Expanded/Flexible. DO NOT lay it out yet.
         expandedHChildren.add(child);
         totalFlexH += childParentData.flexH;
       } else {
@@ -1352,7 +1376,8 @@ class RowToColumnRenderObject extends RenderBox
         break;
     }
 
-    /// This is the smallest total parent width that would allow this to be laid out as a row.
+    /// This is the smallest total parent width that would allow this to be laid
+    /// out as a row.
     double minRowWidthRequiredByAllChildren = 0;
 
     if (kDebugMode) {
@@ -1361,8 +1386,9 @@ class RowToColumnRenderObject extends RenderBox
       );
     }
 
-    /// Decide if row or column by laying out min/max Children and rigid children.   Loose and
-    /// Expanded children are allowed to be given zero width.
+    /// Decide if row or column by laying out min/max Children and rigid
+    /// children.   Loose and Expanded children are allowed to be given zero
+    /// width.
     for (final RenderBox child in minMaxHChildren) {
       if (kDebugMode) {
         print(
@@ -1414,7 +1440,8 @@ class RowToColumnRenderObject extends RenderBox
 
       double takenWidth = 0; // This value tracks how much width is used by children and then is used in layout out their x locations.
 
-      // Now that we know it will be a row, check for row-specific throw conditions
+      // Now that we know it will be a row, check for row-specific throw
+      // conditions
       if (expandedHChildren.isNotEmpty) {
         effectiveRowMainAxisSize = MainAxisSize.max;
         if (constraints.maxWidth.isInfinite) {
@@ -1428,7 +1455,8 @@ class RowToColumnRenderObject extends RenderBox
         throw 'RowToColumnRenderOject is trying to be a row but given infinite maxHeight and rowCrossAxisAlingment of stretch and is trying to lay out as a row.  This is not possible.';
       }
 
-      /// Figure out situation of width, compared to minMax children's preferences, for instance.
+      /// Figure out situation of width, compared to minMax children's
+      /// preferences, for instance.
       double rowWidthRequestedByRigidAndMinMaxChildren = 0;
 
       if (kDebugMode) {
@@ -1480,21 +1508,22 @@ class RowToColumnRenderObject extends RenderBox
       }
 
       if (minMaxHChildrenGetRequestedWidths) {
-        /// There is enough available width for minmax children to get their full
-        /// requested widths.  They will get exactly that and not be forced bigger.
-        /// Any extra width will therefore need to be allocated to flexible and/or
-        /// expanded children, if they exist.
+        /// There is enough available width for minmax children to get their
+        /// full requested widths.  They will get exactly that and not be forced
+        /// bigger. Any extra width will therefore need to be allocated to
+        /// flexible and/or expanded children, if they exist.
 
         for (final child in minMaxHChildren) {
           rowLargestChildHeight = max(rowLargestChildHeight, child.size.height);
         }
 
         if (effectiveRowMainAxisSize == MainAxisSize.min) {
-          /// Since effectiveRowMainAxisSize is min, we know that there are NO Expanded
-          /// children.  There still could be flexible loose children, however.  If they
-          /// are able to reach their desired widths, then they function like non-flexible
-          /// children. We also know that, if maxWidth was finite and MainAxisSize.max,
-          /// MainAxisSize would have been forced to become min.
+          /// Since effectiveRowMainAxisSize is min, we know that there are NO
+          /// Expanded children.  There still could be flexible loose children,
+          /// however.  If they are able to reach their desired widths, then
+          /// they function like non-flexible children. We also know that, if
+          /// maxWidth was finite and MainAxisSize.max, MainAxisSize would have
+          /// been forced to become min.
 
           if (kDebugMode) {
             print(
@@ -1524,7 +1553,14 @@ class RowToColumnRenderObject extends RenderBox
               int nextIterationTotalFlexH = totalFlexH;
               int thisIterationTotalFlexH = 0;
 
-              /// During this loop, thisIterationTotalFlexH tracks the sum of flex values for children that have not yet hit a maximum in previous iterations.  nextIterationTotalFlexH keeps a running tally of children who, after this iteration still have not hit their max.  These values will be different at the end of an iteration if and only if at least one child hits its maximum.  If that doesn't happen during an iteration, you can stop looping because nothing will change any more.
+              /// During this loop, thisIterationTotalFlexH tracks the sum of
+              /// flex values for children that have not yet hit a maximum in
+              /// previous iterations.  nextIterationTotalFlexH keeps a running
+              /// tally of children who, after this iteration still have not hit
+              /// their max.  These values will be different at the end of an
+              /// iteration if and only if at least one child hits its maximum.
+              /// If that doesn't happen during an iteration, you can stop
+              /// looping because nothing will change any more.
               while (flexibleHChildrenRequiringLayout.isNotEmpty &&
                   thisIterationTotalFlexH != nextIterationTotalFlexH) {
                 thisIterationTotalFlexH = nextIterationTotalFlexH;
@@ -1628,11 +1664,11 @@ class RowToColumnRenderObject extends RenderBox
             );
           }
 
-          // There is enough available width for minmax children to get their full
-          // requested widths and there may be additional space available.  All of
-          // that additional space, if available, will be given to the flexible
-          // children, if they exist.  The minmax children will not be forced
-          // bigger.  Since MainAxisSize.max, we know maxWidth is finite.
+          // There is enough available width for minmax children to get their
+          // full requested widths and there may be additional space available.
+          // All of that additional space, if available, will be given to the
+          // flexible children, if they exist.  The minmax children will not be
+          // forced bigger.  Since MainAxisSize.max, we know maxWidth is finite.
 
           renderObjectWidth = constraints.maxWidth;
           takenWidth = rowWidthRequestedByRigidAndMinMaxChildren;
@@ -1665,7 +1701,15 @@ class RowToColumnRenderObject extends RenderBox
                 int nextIterationTotalFlexH = totalFlexH;
                 int thisIterationTotalFlexH = 0;
 
-                /// During this loop, thisIterationTotalFlexH tracks the sum of flex values for children that have not yet hit a maximum in previous iterations.  nextIterationTotalFlexH keeps a running tally of children who, after this iteration still have not hit their max.  These values will be different at the end of an iteration if and only if at least one child hits its maximum.  If that doesn't happen during an iteration, you can stop looping because nothing will change any more.
+                /// During this loop, thisIterationTotalFlexH tracks the sum of
+                /// flex values for children that have not yet hit a maximum in
+                /// previous iterations.  nextIterationTotalFlexH keeps a
+                /// running tally of children who, after this iteration still
+                /// have not hit their max.  These values will be different at
+                /// the end of an iteration if and only if at least one child
+                /// hits its maximum.  If that doesn't happen during an
+                /// iteration, you can stop looping because nothing will change
+                /// any more.
                 while (flexibleHChildrenRequiringLayout.isNotEmpty &&
                     thisIterationTotalFlexH != nextIterationTotalFlexH) {
                   thisIterationTotalFlexH = nextIterationTotalFlexH;
@@ -1818,16 +1862,16 @@ class RowToColumnRenderObject extends RenderBox
               rowChildMinHeight,
             );
 
-        // Using map objects set up above, determine current scenario
-        // using maxWidth.  This step actually decides what width each
-        //minMaxChild will get, but it doesn't lay it out.
+        // Using map objects set up above, determine current scenario using
+        // maxWidth.  This step actually decides what width each minMaxChild
+        //will get, but it doesn't lay it out.
         final List<MinMaxChildTableRowWithFinalWidth>
         listMinMaxChildTableRowWithFinalWidth = listMinMaxChildTableRow
             .allocateWidth(constraints.maxWidth - takenWidth);
 
-        // Given current scenario, layout minMaxChildren such that
-        // those below the threshold get their full requested width
-        // and those above it equally split what remains
+        // Given current scenario, layout minMaxChildren such that those below
+        // the threshold get their full requested width and those above it
+        // equally split what remains
         for (final MinMaxChildTableRowWithFinalWidth childWithStuff
             in listMinMaxChildTableRowWithFinalWidth) {
           final RenderBox child = childWithStuff.minMaxChildTableRow.child;
@@ -1847,7 +1891,8 @@ class RowToColumnRenderObject extends RenderBox
               child.size.height,
             );
           } else {
-            // No need to layout since child already was laid out with its intrinsic desired width
+            // No need to layout since child already was laid out with its
+            // intrinsic desired width
             rowLargestChildHeight = max(
               rowLargestChildHeight,
               child.size.height,
@@ -1883,10 +1928,12 @@ class RowToColumnRenderObject extends RenderBox
         );
       }
 
-      /// Now that all children have a set size (particularly width), proceed by setting offsets.
-      /// If takenWidth greater than or equal to constraints.maxWidth, there is no extra space
-      /// to allocate to children, and the code for any RowMainAxisAlignment would yield the same,
-      /// correct results.  For simplicity, we force it to use MainAxisAlignment.start
+      /// Now that all children have a set size (particularly width), proceed by
+      /// setting offsets. If takenWidth greater than or equal to
+      /// constraints.maxWidth, there is no extra space to allocate to children,
+      /// and the code for any RowMainAxisAlignment would yield the same,
+      /// correct results.  For simplicity, we force it to use
+      /// MainAxisAlignment.start
 
       if (takenWidth >= renderObjectWidth || expandedHChildren.isNotEmpty) {
         effectiveRowMainAxisAlignment = MainAxisAlignment.start;
@@ -1923,9 +1970,9 @@ class RowToColumnRenderObject extends RenderBox
           }
           break;
         case MainAxisAlignment.end:
-          // There cannot be any expanded children
-          // MainAxisSize must be max
-          // There may be flexible loose children, but they have acheieved their full intrinsic width
+          // There cannot be any expanded children MainAxisSize must be max
+          // There may be flexible loose children, but they have acheieved their
+          // full intrinsic width
           if (kDebugMode) {
             print(
               '$keyText: effectiveRowMainAxisAlignment: $effectiveRowMainAxisAlignment',
@@ -1949,9 +1996,9 @@ class RowToColumnRenderObject extends RenderBox
           }
           break;
         case MainAxisAlignment.center:
-          // There cannot be any expanded children
-          // MainAxisSize must be max
-          // There may be flexible loose children, but they have acheieved their full intrinsic width
+          // There cannot be any expanded children MainAxisSize must be max
+          // There may be flexible loose children, but they have acheieved their
+          // full intrinsic width
           if (kDebugMode) {
             print(
               '$keyText: effectiveRowMainAxisAlignment: $effectiveRowMainAxisAlignment',
@@ -1977,9 +2024,9 @@ class RowToColumnRenderObject extends RenderBox
           }
           break;
         case MainAxisAlignment.spaceBetween:
-          // There cannot be any expanded children
-          // MainAxisSize must be max
-          // There may be flexible loose children, but they have acheieved their full intrinsic width
+          // There cannot be any expanded children MainAxisSize must be max
+          // There may be flexible loose children, but they have acheieved their
+          // full intrinsic width
           if (kDebugMode) {
             print(
               '$keyText: effectiveRowMainAxisAlignment: $effectiveRowMainAxisAlignment',
@@ -2004,9 +2051,9 @@ class RowToColumnRenderObject extends RenderBox
           }
           break;
         case MainAxisAlignment.spaceAround:
-          // There cannot be any expanded children
-          // MainAxisSize must be max
-          // There may be flexible loose children, but they have acheieved their full intrinsic width
+          // There cannot be any expanded children MainAxisSize must be max
+          // There may be flexible loose children, but they have acheieved their
+          // full intrinsic width
           if (kDebugMode) {
             print(
               '$keyText: effectiveRowMainAxisAlignment: $effectiveRowMainAxisAlignment',
@@ -2032,9 +2079,9 @@ class RowToColumnRenderObject extends RenderBox
           }
           break;
         case MainAxisAlignment.spaceEvenly:
-          // There cannot be any expanded children
-          // MainAxisSize must be max
-          // There may be flexible loose children, but they have acheieved their full intrinsic width
+          // There cannot be any expanded children MainAxisSize must be max
+          // There may be flexible loose children, but they have acheieved their
+          // full intrinsic width
           if (kDebugMode) {
             print(
               '$keyText: effectiveRowMainAxisAlignment: $effectiveRowMainAxisAlignment',
@@ -2086,7 +2133,9 @@ class RowToColumnRenderObject extends RenderBox
         ...expandedVChildren,
       ];
 
-      // IT SEEMS LIKE, ONCE WE MOVE TO COLUMN, MINMAXHCHILDREN ARE TREATED IDENTICALLY TO EXPANDED OR LOOSE CHILDREN.  SOMETHING FEELS WEIRD ABOUT THAT.
+      // IT SEEMS LIKE, ONCE WE MOVE TO COLUMN, MINMAXHCHILDREN ARE TREATED
+      // IDENTICALLY TO EXPANDED OR LOOSE CHILDREN.  SOMETHING FEELS WEIRD ABOUT
+      // THAT.
 
       if (kDebugMode) {
         print('$keyText: the first step is to categorize children');
@@ -2099,14 +2148,12 @@ class RowToColumnRenderObject extends RenderBox
 
         if (childParentData.fitV == FlexFit.loose &&
             childParentData.flexV > 0) {
-          // This child is wrapped in Expanded/Flexible.
-          // DO NOT lay it out yet.
+          // This child is wrapped in Expanded/Flexible. DO NOT lay it out yet.
           looseVChildren.add(child);
           totalFlexV += childParentData.flexV;
         } else if (childParentData.fitV == FlexFit.tight &&
             childParentData.flexV > 0) {
-          // This child is wrapped in Expanded/Flexible.
-          // DO NOT lay it out yet.
+          // This child is wrapped in Expanded/Flexible. DO NOT lay it out yet.
           looseVChildren.add(child);
           totalFlexV += childParentData.flexV;
         } else {
@@ -2120,7 +2167,8 @@ class RowToColumnRenderObject extends RenderBox
         print('$keyText: next, look for throw conditions');
       }
 
-      /// Now that we know it will be a column, check for column-specific throw conditions
+      /// Now that we know it will be a column, check for column-specific throw
+      /// conditions
       if (expandedVChildren.isNotEmpty) {
         if (constraints.maxHeight.isInfinite) {
           throw 'RowToColumnRenderObject is trying to be a column but was given inifinite height also given at least one flexible child';
@@ -2179,9 +2227,9 @@ class RowToColumnRenderObject extends RenderBox
       MainAxisAlignment effectiveColumnMainAxisAlignment =
           columnMainAxisAlignment;
 
-      /// In column mode, there is no such thing an minMaxChildren.
-      /// That means that we can follow the typical Row/Column 2 pass
-      /// system where there second pass is actually an algorithm.
+      /// In column mode, there is no such thing an minMaxChildren. That means
+      /// that we can follow the typical Row/Column 2 pass system where there
+      /// second pass is actually an algorithm.
       for (final RenderBox child in rigidVChildren) {
         child.layout(
           BoxConstraints(
@@ -2230,7 +2278,14 @@ class RowToColumnRenderObject extends RenderBox
             int nextIterationTotalFlexV = totalFlexV;
             int thisIterationTotalFlexV = 0;
 
-            /// During this loop, thisIterationTotalFlexV tracks the sum of flex values for children that have not yet hit a maximum in previous iterations.  nextIterationTotalFlexV keeps a running tally of children who, after this iteration still have not hit their max.  These values will be different at the end of an iteration if and only if at least one child hits its maximum.  If that doesn't happen during an iteration, you can stop looping because nothing will change any more.
+            /// During this loop, thisIterationTotalFlexV tracks the sum of flex
+            /// values for children that have not yet hit a maximum in previous
+            /// iterations.  nextIterationTotalFlexV keeps a running tally of
+            /// children who, after this iteration still have not hit their max.
+            /// These values will be different at the end of an iteration if and
+            /// only if at least one child hits its maximum.  If that doesn't
+            /// happen during an iteration, you can stop looping because nothing
+            /// will change any more.
             while (flexibleVChildrenRequiringLayout.isNotEmpty &&
                 thisIterationTotalFlexV != nextIterationTotalFlexV) {
               thisIterationTotalFlexV = nextIterationTotalFlexV;
@@ -2365,7 +2420,14 @@ class RowToColumnRenderObject extends RenderBox
               int nextIterationTotalFlexV = totalFlexV;
               int thisIterationTotalFlexV = 0;
 
-              /// During this loop, thisIterationTotalFlexV tracks the sum of flex values for children that have not yet hit a maximum in previous iterations.  nextIterationTotalFlexV keeps a running tally of children who, after this iteration still have not hit their max.  These values will be different at the end of an iteration if and only if at least one child hits its maximum.  If that doesn't happen during an iteration, you can stop looping because nothing will change any more.
+              /// During this loop, thisIterationTotalFlexV tracks the sum of
+              /// flex values for children that have not yet hit a maximum in
+              /// previous iterations.  nextIterationTotalFlexV keeps a running
+              /// tally of children who, after this iteration still have not hit
+              /// their max.  These values will be different at the end of an
+              /// iteration if and only if at least one child hits its maximum.
+              /// If that doesn't happen during an iteration, you can stop
+              /// looping because nothing will change any more.
               while (flexibleVChildrenRequiringLayout.isNotEmpty &&
                   thisIterationTotalFlexV != nextIterationTotalFlexV) {
                 thisIterationTotalFlexV = nextIterationTotalFlexV;
@@ -2487,10 +2549,12 @@ class RowToColumnRenderObject extends RenderBox
         }
       }
 
-      /// Now that all children have a set size (particularly height), proceed by setting offsets.
-      /// If takenHeight is greater than or equal to constraints.maxHeight, there is no extra space
-      /// to allocate to children, and the code for any RowMainAxisAlignment would yield the same,
-      /// correct results.  For simplicity, we force it to use MainAxisAlignment.start
+      /// Now that all children have a set size (particularly height), proceed
+      /// by setting offsets. If takenHeight is greater than or equal to
+      /// constraints.maxHeight, there is no extra space to allocate to
+      /// children, and the code for any RowMainAxisAlignment would yield the
+      /// same, correct results.  For simplicity, we force it to use
+      /// MainAxisAlignment.start
 
       if (takenHeight >= renderObjectHeight || expandedVChildren.isNotEmpty) {
         effectiveColumnMainAxisAlignment = MainAxisAlignment.start;
@@ -2692,20 +2756,24 @@ class MinMaxChildTableRow {
   /// The actual renderbox that this row applies to
   final RenderBox child;
 
-  /// This MinMaxChild's maximum desired width.  The final list is sorted on this, ascending
+  /// This MinMaxChild's maximum desired width.  The final list is sorted on
+  /// this, ascending
   final double maxDesiredWidth;
 
   /// The number of MinMaxChildren with this same maxWidth or bigger
   final int qtyAtOrBigger;
 
-  /// The total width that would be used if this row's maxWidth was the biggest width allowed
+  /// The total width that would be used if this row's maxWidth was the biggest
+  /// width allowed
   // final double qtyAtOrBiggerTimesThisMax;
   double get qtyAtOrBiggerTimesThisMax => qtyAtOrBigger * maxDesiredWidth;
 
-  /// Sum of the maxWidths below this one.  In other words, the width used by all smaller children than this, if they are all maxed out.
+  /// Sum of the maxWidths below this one.  In other words, the width used by
+  /// all smaller children than this, if they are all maxed out.
   final double sumOfSmallerMaxes;
 
-  /// Sum of the smaller actual maxWidths and all children at or bigger using this row's maxWidth
+  /// Sum of the smaller actual maxWidths and all children at or bigger using
+  /// this row's maxWidth
   double get runningTotalWidthsUsed =>
       sumOfSmallerMaxes + qtyAtOrBiggerTimesThisMax;
 
@@ -2763,7 +2831,8 @@ class MinMaxChildTableRowWithFinalWidth {
   /// The width allocated to this child
   final double finalWidth;
 
-  /// If true, this child will get as much of the remaining space as it can and will still not reach its own max
+  /// If true, this child will get as much of the remaining space as it can and
+  /// will still not reach its own max
   bool get maxedOut => finalWidth <= minMaxChildTableRow.maxDesiredWidth;
 
   @override
@@ -2837,7 +2906,8 @@ class CelestialAngles {
   }
 }
 
-// At the top of this page is this line: import 'package:vector_math/vector_math_64.dart' hide Colors;
+// At the top of this page is this line: import
+// 'package:vector_math/vector_math_64.dart' hide Colors;
 
 extension Vector2ToOffset on Vector2 {
   Offset get toOffset => Offset(x, y);
@@ -2867,7 +2937,9 @@ class AzChartSizeNotifier extends ValueNotifier<AzChartSize> {
 typedef AzChartSizeComplete = ({double width, AzChartSize azChartSize});
 
 extension ColorManipulations on Color {
-  /// Method that generates a new color based on this one except with its saturation reduced by [amount]%.  If the original color only has 50%, if deafults are used, it will then have 25%.
+  /// Method that generates a new color based on this one except with its
+  /// saturation reduced by [amount]%.  If the original color only has 50%, if
+  /// deafults are used, it will then have 25%.
   Color desaturated([double amount = 0.5]) {
     final HSLColor hsl = HSLColor.fromColor(this);
     // Clamp ensures saturation stays within the valid 0.0 to 1.0 range
@@ -2934,8 +3006,9 @@ class MouseFollowingTooltipDelegate extends SingleChildLayoutDelegate {
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
-    // Converts tight constraints (forced size) into loose constraints (0 to max size),
-    // allowing the tooltip Container to shrink to exactly the size of its text.
+    // Converts tight constraints (forced size) into loose constraints (0 to max
+    // size), allowing the tooltip Container to shrink to exactly the size of
+    // its text.
     return constraints.loosen();
   }
 
@@ -2948,8 +3021,8 @@ class MouseFollowingTooltipDelegate extends SingleChildLayoutDelegate {
       print('inside getPositionForChild, x: $x, y: $y');
     }
 
-    // Clamp to the right edge (prevent overflowing the screen)
-    // If the tooltip's right edge goes past the screen width, lock it to the max allowed X.
+    // Clamp to the right edge (prevent overflowing the screen) If the tooltip's
+    // right edge goes past the screen width, lock it to the max allowed X.
     if (x + childSize.width > size.width) {
       x = size.width - childSize.width;
     }
