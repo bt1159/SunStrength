@@ -1,28 +1,12 @@
-//This is the live version I am working on.
-
-//Fix: I have some real problems in the math now.  I was trying to clean some
-//things up, particularly regarding longitudes, anomalies, etc.  Then, I tried
-//to clarify the coordinate system.  I thought I found two problems (using
-//Gemini): in reNorthPole and ERA, I was acting as though the X axis was the
-//First Point of Ares (or maybe the winter soltice), but it is actually the
-//perihelion.  Not much of difference.  Since then, though, Gemini has gone back
-//and forth multiple times with how to fix those things.  When should I subtract
-//or add lPeri, when to rotate by tilt axis-angle, when to add/subract pi/2,
-//etc.  Now, everything is off about 1:15 which acutally does seem to correspond
-//to about 25.9 deg, which is 2 X the 12.9 degrees I am trying to adjust for.
-//So, somehow I have a sign flipped or something.  I just need to step through
-//these things myself and maybe also look at the last working version of the
-//math.
-
 /// 3D coordinates: All orbital calculations use the same 3D coordinate system
 /// with the following definition:
-/// *   Origin: the center of the sun, which is assumed to be stationary.
+/// * Origin: the center of the sun, which is assumed to be stationary.
 /// * Positive X axis: Earth's perihelion
 /// * Positive Y axis: perpindicular to Earth's perihelion with direction
 ///   defined by X axis, Z axis, and right-hand-rule.  As a result, at
 ///   perihelion, Earth's rotation vector +z.
-/// * Positive Z axis: perpindicular to the Earth's orbital plane and such that
-/// the North Pole is pointing mostly along the positive Z axis.
+/// * Positive Z axis: perpindicular to the Earth's orbital plane such that the
+/// North Pole is pointing mostly along the positive Z axis.
 library;
 
 import 'dart:math';
@@ -49,10 +33,12 @@ const double tiltDeg = 23.44;
 /// See also, [tiltDeg].
 final double tilt = radians(tiltDeg);
 
-/// Earth's orbital aphelion distance in km
+/// Earth's orbital aphelion distance in km (i.e., distance from sun when
+/// furthest from it).
 const double rA = 152097701;
 
-/// Earth's orbital perihelion distance in km
+/// Earth's orbital perihelion distance in km (i.e., distance from sun when
+/// closest to it).
 const double rP = 147098290;
 
 /// Earth's orbital eccentricity
@@ -61,75 +47,105 @@ final double eccen = (rA - rP) / (rA + rP);
 /// Mean longitude of Earth at J2000 in degrees
 ///
 /// {@macro MA}
-const double lMeanDeg = 100.46435;
+const double lMeanJ2000Deg = 100.46435;
 
 /// Mean longitude of Earth at J2000 in radians
-final double lMean = radians(lMeanDeg);
+final double lMeanJ2000 = radians(lMeanJ2000Deg);
 
 /// Longitude of perihelion at J2000 in degrees.  This is the geometric angle
-/// between the +X axis (i.e., the vernal equinox) and Earth's perihelion.  With
-/// this value, any angle measured from vernal equinox (i.e., a longitude) can
-/// be converted to an anomaly (i.e., measured from perihelion).
+/// between the +X axis (i.e., Earth's perihelion) and the first point of Ares,
+/// (i.e., Earth's ascending node).  The first point of Ares is the stellar
+/// direction from the center of the Earth to the center of the Sun when Earth
+/// hits its Vernal Equinox.  Given that, the direction of the first point of
+/// Ares actually defines the vector from the sun to the Earth at the Autumnal
+/// Equinox.
+///
+///
+/// With this value, any angle measured from the ascending node (i.e., a
+/// longitude) can be converted to an anomaly (i.e., measured from perihelion).
 const double lPeriDeg = 102.93735;
 
 /// Longitude of perihelion at J2000 in radians.  This is the geometric angle
-/// between the +X axis (i.e., Earth's perihelion) and the vernal equinox.  With
-/// this value, any physical angle measured from vernal equinox (i.e., a
-/// longitude) can be converted to a true anomaly (i.e., measured from
-/// perihelion).
+/// between the +X axis (i.e., Earth's perihelion) and the first point of Ares,
+/// (i.e., Earth's ascending node).  The first point of Ares is the stellar
+/// direction from the center of the Earth to the center of the Sun when Earth
+/// hits its Vernal Equinox.  Given that, the direction of the first point of
+/// Ares actually defines the vector from the sun to the Earth at the Autumnal
+/// Equinox.
 ///
-/// Note: mean longitude numbers given can also be converted to mean anomaly
-/// using this value.  In that case, the mean longitude is NOT technically the
-/// time-fraction of a body's orbit since it passed the first point of Ares.
-/// Since mean anomaly and true anomaly progress at different rates, the mean
-/// longitude is actually defined strictly as the mean anomaly - the longitude
-/// or perihelion.  This means that, when Earth passes the First Point of Ares,
-/// its true longitude is 0 while its mean longitude is 1.92 degrees.
+///
+/// With this value, any angle measured from the ascending node (i.e., a
+/// longitude) can be converted to an anomaly (i.e., measured from perihelion).
+///
+/// Note: It may seem counter intuitive but even though longitude of perihelion
+/// is a measure of an actual, phyiscal angle, it can still be used to convert
+/// between mean longitude and mean anomaly.  That is because mean anomaly is
+/// NOT technically the time-fraction of a body's orbit since it passed the
+/// first point of Ares. Since mean anomaly and true anomaly progress at
+/// different rates, the mean longitude is actually defined strictly as the mean
+/// anomaly minus the longitude or perihelion.  This means that, when Earth
+/// passes the First Point of Ares, its true longitude is 0 while its mean
+/// longitude is 1.92 degrees.
 final double lPeri = radians(lPeriDeg);
 
 /// Mean anomaly at epoch in radians
 ///
 /// {@macro MA}
-final double tMeanAnomalyAtEpoch = lMean - lPeri;
+final double meanAnomalyJ2000 = lMeanJ2000 - lPeri;
 
-/// Earth rotation angle at J2000 relative to Vernal Equinox in radians
-final double eraJ2000VE = 4.89496121282376;
-
-/// Earth rotation angle at J2000 relative to positive X axis in radians
-final double earthRotAngleFromXJ2000 = eraJ2000VE - lPeri;
+/// Earth rotation angle at J2000 relative to first point of Area/ascending Node
+/// in radians
+final double eraJ2000FPA = 4.89496121282376;
 
 /// Earth's average radius in km
 const double rEarth = 6371;
-const double rEarthSq = rEarth * rEarth;
 
 /// Technically, this is the number of solar days (i.e., 24 hour periods) it
-/// takes Earth to complete one full orbit around the sun.  Note that, this is
-/// NOT the number of times the Earth has actually rotated around its axis
-/// during that time (i.e., relative to the stars).  One complete, physical
-/// rotation (i.e., relative to the stars) is called one sidereal day.  There is
-/// exactly one more sidereal day in a year (i.e., a complete orbit) than solar
-/// days.  This is because we measure a 24 hour period as the time it takes a
-/// point on Earth's surface to rotate such that the sun returns to the same
-/// point (or, technically right ascension), but because of Earth's revolution,
+/// takes Earth to complete one full orbit around the sun.  Note that this is
+/// NOT the number of times the Earth has actually, physically rotated around
+/// its axis during that time (i.e., relative to the stars).  One complete,
+/// physical rotation (i.e., relative to the stars) is called one sidereal day.
+/// There is exactly one more sidereal day than solar days in a complete orbit.
+/// This is because we measure a 24 hour period as the time it takes a point on
+/// Earth's surface to rotate such that the sun returns to the same point (or,
+/// technically the same right ascension), but because of Earth's revolution,
 /// the Earth has already rotated more than one complete rotation around its
 /// axis in that time.
 const double solarDaysPerCompleteOrbit = 365.242190402;
 
-/// Elevation to use in calculations.  This could later be made dynamic and
-/// looked up by lat/lon.
-const double h1 = 0;
+/// Number of times Earth physically rotates around its axis per complete orbit
+/// around the sun.  This is actually the number of 24-hour periods in a
+/// complete orbit plus one.
+final double siderealDaysPerCompleteOrbit = solarDaysPerCompleteOrbit + 1;
 
-/// Mathematically maximum solar strength on Earth at 0 elevation and at the
-/// equator. This value is used as the denominator for relative solar strength
-/// values throughout the app.
+/// Ratio of sideareal day length to solar day length
+final double siderealDaysPerSolarDay =
+    siderealDaysPerCompleteOrbit / solarDaysPerCompleteOrbit;
+
+/// Mathematically maximum solar strength on Earth at sea level at the equator.
+/// This value is used as the denominator for relative solar strength values
+/// throughout the app.
 final num maxRelativeSolarStrengthAtEquator = pow(0.7, pow(1, 0.678));
 
-/// Fixed orientation of Earth's rotational axis in your static, star-based
-/// coordinate system: Rz(rotNPAroundPosZ) * Ry(tilt)
+/// 3D transformation matrix to convert from an Earth-centric coordinate system
+/// to the heliocentric coordinate system used in the rest of the file.
+///
+/// The Earth-centric coordinate system referenced by input vectors is defined
+/// as follows:
+/// * Origin: center of the Earth
+/// * Pos X axis: the point on the equator that points to the first point of
+///   Ares.  This may seem strange, but that is because Earth-centric vectors
+///   that start with a definition using latitude and longitude are then
+///   modified with the instantaneous Earth Rotation Angle (which is the angle
+///   between the current direction of the Prime Meridian and the first point of
+///   Ares) prior to being transformed with this matrix.  If ERA is zero, the
+///   Pos X axis is indeed the prime meridian.
+/// Pos Z axis: the direction of the North Pole
+/// Pos Y axis: defined via the right hand rule from X and Z
 final Matrix3 earthAxisOrientation =
     Matrix3.rotationZ(-lPeri) * Matrix3.rotationX(-tilt);
 
-// Extract the 9 matrix entries once into plain doubles for zero-overhead access
+/// Nine extracted matrix values of [earthAxisOrientation]
 final double m00 = earthAxisOrientation.entry(0, 0);
 final double m01 = earthAxisOrientation.entry(0, 1);
 final double m02 = earthAxisOrientation.entry(0, 2);
@@ -156,17 +172,17 @@ final Vector3 reNorthPole = Vector3(m02, m12, m22);
 /// main parameter created is [hOffsetsFromJ2000] which is an [Iterable] that
 /// defines how much time, in hours, has passed since J2000 for each instant
 /// that will get an [OrbSolValues] object in the output.  It essentially acts
-/// both to give those calculations their key, unique mathematical input and to
+/// both to give those calculations their unique mathematical input and to
 /// define an [Iterable] with the correct length so that [hOffsetsFromJ2000.map]
 /// can be used to perform all the orbital and solar strength calculations for
 /// each instant with a single pass.
 ///
-/// This function explicitly uses [Iterable] objets to store the
-/// instant-specific data rather than a [List] in order to let Dart optimize
-/// calculation overhead and memory usage.  In other words, do this lets Dart
-/// define the many calculations requuired for each parameter for each instant
-/// in this step but then only actually execute those many functions when they
-/// are needed, and all at once.
+/// This function explicitly uses an [Iterable] to store the instant-specific
+/// data rather than a [List] in order to let Dart optimize calculation overhead
+/// and memory usage.  In other words, doing this lets Dart define the many
+/// calculations requuired for each parameter for each instant in this step but
+/// then only actually execute those many functions when they are needed, and
+/// all at once.
 Iterable<OrbSolValues> calculateOrbSolValuesIter({
   required double k,
   required double h,
@@ -199,6 +215,9 @@ Iterable<OrbSolValues> calculateOrbSolValuesIter({
     (i) => initialHOffsetFromJ2000 + i / 4,
   );
 
+  /// Calculation helper that runs some calculations now that only depend on
+  /// latitude and longitude and then performs the rest required to calculate
+  /// the unit Earth Radius vector when the instantaneous values are available.
   final EarthLocationProjector earthLocationProjector = EarthLocationProjector(
     latRad: latRad,
     lonRad: lonRad,
@@ -206,7 +225,7 @@ Iterable<OrbSolValues> calculateOrbSolValuesIter({
 
   /// The output of this method is created in a single step using
   /// hOffsetsFromJ2000.map.  Any parameter that will be part of a resulting
-  /// [OrbSolValues] but is needed also to calculation other output parameters
+  /// [OrbSolValues] but is needed also to calculate other output parameters
   /// is calculated first, before actually defining the [OrbSolValues] object.
   ///
   /// For code readability, each of the key parameters is calculated via a
@@ -272,7 +291,6 @@ Iterable<OrbSolValues> calculateOrbSolValuesIter({
     return output;
   });
 
-
   return output;
 }
 
@@ -332,23 +350,17 @@ tz.TZDateTime calculateTZDateTime(
 
 /// Calculates the angle between the first point of Ares and Earth's prime
 /// meridian at any point in time, in radians.  Note that this is NOT measured
-/// from the global X axis.  In order to determine the angle between a point on
-/// Earth's surface and the X axis, just subtract [lPeri] from this.
+/// from the global X axis.
 ///
 /// This is primarily intended to be called from inside
 /// [calculateOrbSolValuesIter] when mapping the output.
 double calculateReducedEarthRotationAngle(double hOffsetFromJ2000) {
-  final double siderealDaysPerCompleteOrbit = solarDaysPerCompleteOrbit + 1;
-  final double siderealDaysPerSolarDay =
-      siderealDaysPerCompleteOrbit / solarDaysPerCompleteOrbit;
-  final double radiansEarthRotationPerSiderealDay = 2 * pi;
   final double solarDaysSinceJ2000 = hOffsetFromJ2000 / 24;
   final double siderealDaysSinceJ2000 =
       solarDaysSinceJ2000 * siderealDaysPerSolarDay;
-  final double radiansEarthRotationSinceJ2000 =
-      siderealDaysSinceJ2000 * radiansEarthRotationPerSiderealDay;
+  final double radiansEarthRotationSinceJ2000 = siderealDaysSinceJ2000 * 2 * pi;
   final double currentEarthRotAngle =
-      radiansEarthRotationSinceJ2000 + eraJ2000VE;
+      radiansEarthRotationSinceJ2000 + eraJ2000FPA;
   return currentEarthRotAngle.remainder(2 * pi);
 }
 
@@ -360,7 +372,7 @@ double calculateReducedEarthRotationAngle(double hOffsetFromJ2000) {
 ///
 /// {@macro MA}
 double calculateMeanAnomaly(double hOffsetFromJ2000) =>
-    (tMeanAnomalyAtEpoch +
+    (meanAnomalyJ2000 +
             (2 * pi) * (hOffsetFromJ2000 / (solarDaysPerCompleteOrbit * 24)))
         .remainder(2 * pi);
 
@@ -371,11 +383,8 @@ double calculateMeanAnomaly(double hOffsetFromJ2000) =>
 /// [calculateOrbSolValuesIter] when mapping the output.
 ///
 /// {@macro EA}
-double calculateEccentricAnomaly(double meanAnomaly) => newtonRaphson(
-  func: (guess) => guess - eccen * sin(guess) - meanAnomaly,
-  funcPrime: (guess) => 1 - eccen * cos(guess),
-  initialGuess: meanAnomaly,
-);
+double calculateEccentricAnomaly(double meanAnomaly) =>
+    newtonRaphson(meanAnomaly: meanAnomaly);
 
 /// Calculates Earth's true anomaly in radians for any instant in time given how
 /// many hours have passed since J2000.
@@ -398,7 +407,6 @@ double calculateOrbitalRadiusMag(double trueAnomaly) =>
 
 Vector3 calculateOrbitalRadius(double rMag, double trueAnomaly) =>
     Vector3(rMag * cos(trueAnomaly), rMag * sin(trueAnomaly), 0);
-
 
 /// Method that calculates the azimiuth angle of the sun, in other words, the
 /// angle around an observer's location, somewhere on Earth, from North in a
@@ -471,7 +479,30 @@ double calculateSolarStrengthRelativeToGlobalMax({
 // run SO MUCH, I want to keep this is light as possible. Performance
 // improvement would be to code the function and prime function right in instead
 // of passing them.
-double newtonRaphson({
+double newtonRaphson({required double meanAnomaly}) {
+  double func(guess) => guess - eccen * sin(guess) - meanAnomaly;
+  double funcPrime(guess) => 1 - eccen * cos(guess);
+  double currentGuess = meanAnomaly;
+
+  //For now, use this checking logic, but I can probably just pick a constant
+  //number of times to run this and get a good enough value.
+  while (true) {
+    final double prevGuess = currentGuess;
+    currentGuess =
+        currentGuess - (func(currentGuess) / funcPrime(currentGuess));
+    if ((currentGuess - prevGuess).abs() <= 0.000001) break;
+  }
+
+  return currentGuess;
+}
+
+// This is super dangerous because I am creating a loop that will NEVER end if
+// no root is found.  I am intententionally letting this go here and intend to
+// protect against this at a higher level somehow.  Since this is going to
+// run SO MUCH, I want to keep this is light as possible. Performance
+// improvement would be to code the function and prime function right in instead
+// of passing them.
+double newtonRaphsonInDirect({
   required double Function(double) func,
   required double Function(double) funcPrime,
   double? initialGuess,
@@ -490,6 +521,13 @@ double newtonRaphson({
   return currentGuess;
 }
 
+/// This class optimizes the calculation process for the unit Earth radius
+/// vector. It does this be allowing whatever calculation components only depend
+/// on latitude and longitude to be calculated upon instantiation, which is
+/// intended to occur prior to the instant-by-instant mapped calculations.
+/// Then, inside the instant-by-instant map, the [computeUnitRadiusVector]
+/// method references those values and adds the calculation components that are
+/// different for each instant.
 class EarthLocationProjector {
   EarthLocationProjector({required double latRad, required double lonRad})
     : _rx0 = cos(latRad) * cos(lonRad),
