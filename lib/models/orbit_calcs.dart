@@ -1,3 +1,5 @@
+//This is the live version I am working on.
+
 //Fix: I have some real problems in the math now.  I was trying to clean some
 //things up, particularly regarding longitudes, anomalies, etc.  Then, I tried
 //to clarify the coordinate system.  I thought I found two problems (using
@@ -9,23 +11,23 @@
 //etc.  Now, everything is off about 1:15 which acutally does seem to correspond
 //to about 25.9 deg, which is 2 X the 12.9 degrees I am trying to adjust for.
 //So, somehow I have a sign flipped or something.  I just need to step through
-//these things myself and maybe also look at the last working version of the math.
+//these things myself and maybe also look at the last working version of the
+//math.
 
 /// 3D coordinates: All orbital calculations use the same 3D coordinate system
 /// with the following definition:
-/// *   Origin: the center of the sun, which is assumed to be
-/// stationary.
+/// *   Origin: the center of the sun, which is assumed to be stationary.
 /// * Positive X axis: Earth's perihelion
 /// * Positive Y axis: perpindicular to Earth's perihelion with direction
 ///   defined by X axis, Z axis, and right-hand-rule.  As a result, at
 ///   perihelion, Earth's rotation vector +z.
-/// * Positive Z axis: perpindicular to the Earth's orbital
-/// plane and such that the North Pole is pointing mostly along the positive Z
-/// axis.
+/// * Positive Z axis: perpindicular to the Earth's orbital plane and such that
+/// the North Pole is pointing mostly along the positive Z axis.
 library;
 
 import 'dart:math';
 
+import 'package:collection/collection.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:vector_math/vector_math_64.dart';
 
@@ -93,18 +95,25 @@ final double tMeanAnomalyAtEpoch = lMean - lPeri;
 /// Earth rotation angle at J2000 relative to Vernal Equinox in radians
 final double eraJ2000VE = 4.89496121282376;
 
+/// Earth rotation angle at J2000 relative to positive X axis in radians
+final double earthRotAngleFromXJ2000 = eraJ2000VE - lPeri;
+
 /// Earth's average radius in km
 const double rEarth = 6371;
+const double rEarthSq = rEarth * rEarth;
 
-/// Technically, this is the number of days (i.e., 24 hour periods) it takes
-/// Earth to revolve one complete rotation around the sun.  Note that, this is
+/// Technically, this is the number of solar days (i.e., 24 hour periods) it
+/// takes Earth to complete one full orbit around the sun.  Note that, this is
 /// NOT the number of times the Earth has actually rotated around its axis
-/// during that time.  That would be this number plus one.  This is because we
-/// measure a 24 hour period as the time it takes a point on Earth's surface to
-/// rotate such that the sun returns to the same point (or, technically right
-/// ascension), but because of Earth's revolution, the Earth has already rotated
-/// more than one complete rotation around its axis in that time.
-const double yearLength = 365.242190402;
+/// during that time (i.e., relative to the stars).  One complete, physical
+/// rotation (i.e., relative to the stars) is called one sidereal day.  There is
+/// exactly one more sidereal day in a year (i.e., a complete orbit) than solar
+/// days.  This is because we measure a 24 hour period as the time it takes a
+/// point on Earth's surface to rotate such that the sun returns to the same
+/// point (or, technically right ascension), but because of Earth's revolution,
+/// the Earth has already rotated more than one complete rotation around its
+/// axis in that time.
+const double solarDaysPerCompleteOrbit = 365.242190402;
 
 /// Elevation to use in calculations.  This could later be made dynamic and
 /// looked up by lat/lon.
@@ -115,29 +124,42 @@ const double h1 = 0;
 /// values throughout the app.
 final num maxRelativeSolarStrengthAtEquator = pow(0.7, pow(1, 0.678));
 
-/// Vector from center of the Earth to the North Pole.  Used to calculate solar
-/// azimuth angle.  Note that the Earth's axis tilts towards the First Point of
-/// Ares and not the coordinate system's +X axis.  That is why it is then
-/// rotated about the z axis using the longitude of perihelion.
-final Vector3 reNorthPole = Quaternion.axisAngle(
-  Vector3(0, 0, 1),
-  pi / 2 - lPeri,
-).rotated(Vector3(rEarth * sin(tilt), 0, rEarth * cos(tilt)));
+/// Fixed orientation of Earth's rotational axis in your static, star-based
+/// coordinate system: Rz(rotNPAroundPosZ) * Ry(tilt)
+final Matrix3 earthAxisOrientation =
+    Matrix3.rotationZ(-lPeri) * Matrix3.rotationX(-tilt);
 
-// Vector3(rEarth * sin(tilt), 0, rEarth * cos(tilt));
+// Extract the 9 matrix entries once into plain doubles for zero-overhead access
+final double m00 = earthAxisOrientation.entry(0, 0);
+final double m01 = earthAxisOrientation.entry(0, 1);
+final double m02 = earthAxisOrientation.entry(0, 2);
+
+final double m10 = earthAxisOrientation.entry(1, 0);
+final double m11 = earthAxisOrientation.entry(1, 1);
+final double m12 = earthAxisOrientation.entry(1, 2);
+
+final double m20 = earthAxisOrientation.entry(2, 0);
+final double m21 = earthAxisOrientation.entry(2, 1);
+final double m22 = earthAxisOrientation.entry(2, 2);
+
+/// Normalized vector from center of the Earth to the North Pole.  Used to
+/// calculate solar azimuth angle.  Note that the Earth's axis tilts towards the
+/// First Point of Ares and not the coordinate system's +X axis.  That is why it
+/// is then rotated about the z axis using the longitude of perihelion.
+final Vector3 reNorthPole = Vector3(m02, m12, m22);
 
 /// The actual function used to trigger the full year's orbital and solar
 /// calculations given the provided inputs.
 ///
 /// This function calculates some values that describe the context of the
 /// calculations and set up the instant-by-instant calculations later on.  The
-/// main parameter created is [hOffsetsFromJ2000] which is an [Iterable]
-/// that defines how much time, in hours, has passed since J2000 for each
-/// instant that will get an [OrbSolValues] object in the output.  It
-/// essentially acts both to give those calculations their key, unique
-/// mathematical input and to define an [Iterable] with the correct length so
-/// that [hOffsetsFromJ2000.map] can be used to perform all the orbital and
-/// solar strength calculations for each instant with a single pass.
+/// main parameter created is [hOffsetsFromJ2000] which is an [Iterable] that
+/// defines how much time, in hours, has passed since J2000 for each instant
+/// that will get an [OrbSolValues] object in the output.  It essentially acts
+/// both to give those calculations their key, unique mathematical input and to
+/// define an [Iterable] with the correct length so that [hOffsetsFromJ2000.map]
+/// can be used to perform all the orbital and solar strength calculations for
+/// each instant with a single pass.
 ///
 /// This function explicitly uses [Iterable] objets to store the
 /// instant-specific data rather than a [List] in order to let Dart optimize
@@ -177,6 +199,11 @@ Iterable<OrbSolValues> calculateOrbSolValuesIter({
     (i) => initialHOffsetFromJ2000 + i / 4,
   );
 
+  final EarthLocationProjector earthLocationProjector = EarthLocationProjector(
+    latRad: latRad,
+    lonRad: lonRad,
+  );
+
   /// The output of this method is created in a single step using
   /// hOffsetsFromJ2000.map.  Any parameter that will be part of a resulting
   /// [OrbSolValues] but is needed also to calculation other output parameters
@@ -192,38 +219,34 @@ Iterable<OrbSolValues> calculateOrbSolValuesIter({
       initialHOffsetFromJ2000,
       hOffsetFromJ2000,
     );
-    final double earthRotationAngle = calculateERA(hOffsetFromJ2000);
+    final double earthRotationAngle = calculateReducedEarthRotationAngle(
+      hOffsetFromJ2000,
+    );
     final double meanAnomaly = calculateMeanAnomaly(hOffsetFromJ2000);
     final double eccentricAnomaly = calculateEccentricAnomaly(meanAnomaly);
     final double trueAnomaly = calculateTrueAnomaly(eccentricAnomaly);
     final double orbitalRadiusMag = calculateOrbitalRadiusMag(trueAnomaly);
-    final Vector3 earthRadius = calculateEarthRadius(
-      latRad: latRad,
-      lonRad: lonRad,
-      earthRotationAngle: earthRotationAngle,
-    );
+
+    final Vector3 unitEarthRadius = earthLocationProjector
+        .computeUnitRadiusVector(earthRotationAngle);
+    final Vector3 earthRadius = unitEarthRadius * rEarth;
     final Vector3 orbitalRadius = calculateOrbitalRadius(
       orbitalRadiusMag,
       trueAnomaly,
     );
+
     final double solarElevationAngle = calculateSolarElevationAngle(
-      latRad: latRad,
-      lonRad: lonRad,
-      earthRotationAngle: earthRotationAngle,
-      trueAnomaly: trueAnomaly,
-      orbitalRadiusMag: orbitalRadiusMag,
       orbitalRadius: orbitalRadius,
       earthRadius: earthRadius,
+      unitEarthRadius: unitEarthRadius,
     );
+
     final double solarAzimuthAngle = calculateSolarAzimuthAngle(
-      latRad: latRad,
-      lonRad: lonRad,
-      earthRotationAngle: earthRotationAngle,
-      trueAnomaly: trueAnomaly,
-      orbitalRadiusMagnitude: orbitalRadiusMag,
       orbitalRadiusVector: orbitalRadius,
-      earthRadiusVector: earthRadius,
+      unitEarthRadius: unitEarthRadius,
+      latitude: latRad,
     );
+
     final double solarStrengthsLocalRelativeToGlobalMax =
         calculateSolarStrengthRelativeToGlobalMax(
           solarElevationAngle: solarElevationAngle,
@@ -249,53 +272,6 @@ Iterable<OrbSolValues> calculateOrbSolValuesIter({
     return output;
   });
 
-  if (kDebugMode) {
-    final int firstSolticeDayIndex = output.indexed
-        .firstWhere(
-          (element) =>
-              element.$2.tzDateTime.month == 6 &&
-              element.$2.tzDateTime.day == 21,
-        )
-        .$1;
-    final List<OrbSolValues> solticeDaySubList = output.toList().sublist(
-      firstSolticeDayIndex,
-      firstSolticeDayIndex + 96,
-    );
-    final timeStringFirstLight = solticeDaySubList
-        .firstWhere((element) => element.solarElevationAngle > 0.0001)
-        .tzDateTime
-        .toString();
-    final timeStringLastLight = solticeDaySubList
-        .lastWhere((element) => element.solarElevationAngle > 0.0001)
-        .tzDateTime
-        .toString();
-    print(
-      'timeStringFirstLight: $timeStringFirstLight, timeStringLastLight: $timeStringLastLight',
-    );
-
-    final int firstTodayDayIndex = output.indexed
-        .firstWhere(
-          (element) =>
-              element.$2.tzDateTime.month == 12 &&
-              element.$2.tzDateTime.day == 2,
-        )
-        .$1;
-    final List<OrbSolValues> todayDaySubList = output.toList().sublist(
-      firstTodayDayIndex,
-      firstTodayDayIndex + 96,
-    );
-    final timeStringFirstLightToday = todayDaySubList
-        .firstWhere((element) => element.solarElevationAngle > 0.0001)
-        .tzDateTime
-        .toString();
-    final timeStringLastLightToday = todayDaySubList
-        .lastWhere((element) => element.solarElevationAngle > 0.0001)
-        .tzDateTime
-        .toString();
-    print(
-      'timeStringFirstLightToday: $timeStringFirstLightToday, timeStringLastLightToday: $timeStringLastLightToday',
-    );
-  }
 
   return output;
 }
@@ -354,17 +330,27 @@ tz.TZDateTime calculateTZDateTime(
   );
 }
 
-/// Calculates Earth rotation angle, ERA, in radians for any instant in time,
-/// given how many hours have passed since J2000.  By convention, ERA is
-/// relative to the first point of Ares.  That means that the x Axis is not 0
-/// degrees.
+/// Calculates the angle between the first point of Ares and Earth's prime
+/// meridian at any point in time, in radians.  Note that this is NOT measured
+/// from the global X axis.  In order to determine the angle between a point on
+/// Earth's surface and the X axis, just subtract [lPeri] from this.
 ///
 /// This is primarily intended to be called from inside
 /// [calculateOrbSolValuesIter] when mapping the output.
-double calculateERA(double hOffsetFromJ2000) =>
-    (2 * pi * (yearLength + 1) / yearLength * (hOffsetFromJ2000 / 24) +
-            eraJ2000VE)
-        .remainder(2 * pi);
+double calculateReducedEarthRotationAngle(double hOffsetFromJ2000) {
+  final double siderealDaysPerCompleteOrbit = solarDaysPerCompleteOrbit + 1;
+  final double siderealDaysPerSolarDay =
+      siderealDaysPerCompleteOrbit / solarDaysPerCompleteOrbit;
+  final double radiansEarthRotationPerSiderealDay = 2 * pi;
+  final double solarDaysSinceJ2000 = hOffsetFromJ2000 / 24;
+  final double siderealDaysSinceJ2000 =
+      solarDaysSinceJ2000 * siderealDaysPerSolarDay;
+  final double radiansEarthRotationSinceJ2000 =
+      siderealDaysSinceJ2000 * radiansEarthRotationPerSiderealDay;
+  final double currentEarthRotAngle =
+      radiansEarthRotationSinceJ2000 + eraJ2000VE;
+  return currentEarthRotAngle.remainder(2 * pi);
+}
 
 /// Calculates Earth's mean anomaly in radians for any instant in time given how
 /// many hours have passed since J2000.
@@ -374,7 +360,8 @@ double calculateERA(double hOffsetFromJ2000) =>
 ///
 /// {@macro MA}
 double calculateMeanAnomaly(double hOffsetFromJ2000) =>
-    (tMeanAnomalyAtEpoch + (2 * pi) * (hOffsetFromJ2000 / (yearLength * 24)))
+    (tMeanAnomalyAtEpoch +
+            (2 * pi) * (hOffsetFromJ2000 / (solarDaysPerCompleteOrbit * 24)))
         .remainder(2 * pi);
 
 /// Calculates Earth's eccentric anomaly in radians for any instant in time
@@ -409,70 +396,9 @@ double calculateTrueAnomaly(double eccentricAnomaly) =>
 double calculateOrbitalRadiusMag(double trueAnomaly) =>
     2 * rA * rP / (rA * (1 + cos(trueAnomaly)) + rP * (1 - cos(trueAnomaly)));
 
-Vector3 calculateEarthRadius({
-  required double latRad,
-  required double lonRad,
-  required double earthRotationAngle,
-}) {
-  final double tiltAzimuth = pi / 2 - lPeri;
-  final double spinAngle = earthRotationAngle + lonRad - pi / 2;
-  final relativeToAres = Vector3(
-    rEarth * cos(latRad) * cos(tilt) * cos(spinAngle) +
-        rEarth * sin(latRad) * sin(tilt),
-    rEarth * cos(latRad) * sin(spinAngle),
-    -rEarth * cos(latRad) * sin(tilt) * cos(spinAngle) +
-        rEarth * sin(latRad) * cos(tilt),
-  );
-  return Quaternion.axisAngle(
-    Vector3(0, 0, 1),
-    tiltAzimuth,
-  ).rotated(relativeToAres);
-}
-
 Vector3 calculateOrbitalRadius(double rMag, double trueAnomaly) =>
     Vector3(rMag * cos(trueAnomaly), rMag * sin(trueAnomaly), 0);
 
-double calculateSolarElevationAngleTrig({
-  required double latRad,
-  required double lonRad,
-  required double earthRotationAngle,
-  required double trueAnomaly,
-  required double orbitalRadiusMag,
-}) {
-  final double intermediateTerm =
-      orbitalRadiusMag *
-      ((sin(lPeri) * cos(trueAnomaly) + cos(lPeri) * sin(trueAnomaly)) *
-              (cos(latRad) * cos(tilt) * cos(earthRotationAngle + lonRad) +
-                  sin(latRad) * sin(tilt)) +
-          (-cos(lPeri) * cos(trueAnomaly) + sin(lPeri) * sin(trueAnomaly)) *
-              (cos(latRad) * sin(earthRotationAngle + lonRad)));
-  final double output = -asin(
-    (rEarth + intermediateTerm) /
-        sqrt(
-          pow(rEarth, 2) +
-              pow(orbitalRadiusMag, 2) +
-              2 * rEarth * intermediateTerm,
-        ),
-  );
-  return output;
-}
-
-double calculateSolarElevationAngle({
-  required double latRad,
-  required double lonRad,
-  required double earthRotationAngle,
-  required double trueAnomaly,
-  required double orbitalRadiusMag,
-  required Vector3 orbitalRadius,
-  required Vector3 earthRadius,
-}) {
-  final double oPDotRe = orbitalRadius.dot(earthRadius);
-  final double sinTheta =
-      (pow(rEarth, 2) - oPDotRe) /
-      (rEarth * sqrt(pow(rEarth, 2) + pow(orbitalRadiusMag, 2) - 2 * oPDotRe));
-  final double theta = asin(sinTheta.clamp(-1.0, 1.0));
-  return theta;
-}
 
 /// Method that calculates the azimiuth angle of the sun, in other words, the
 /// angle around an observer's location, somewhere on Earth, from North in a
@@ -486,42 +412,37 @@ double calculateSolarElevationAngle({
 /// Earth, but vector also encodes the relative location of the observer and the
 /// Earth.
 double calculateSolarAzimuthAngle({
-  required double latRad,
-  required double lonRad,
-  required double earthRotationAngle,
-  required double trueAnomaly,
-  required double orbitalRadiusMagnitude,
   required Vector3 orbitalRadiusVector,
-  required Vector3 earthRadiusVector,
+  required Vector3 unitEarthRadius,
+  required double latitude,
 }) {
-  /// Vector from center of Earth to the Sun
-  final Vector3 opNeg = -orbitalRadiusVector;
+  final Vector3 unnormalizedLocalEast = reNorthPole.cross(unitEarthRadius);
+  final Vector3 unnormalizedLocalNorth =
+      reNorthPole - unitEarthRadius * sin(latitude);
+  final double eastComponent = (-orbitalRadiusVector).dot(
+    unnormalizedLocalEast,
+  );
+  final double northComponent = (-orbitalRadiusVector).dot(
+    unnormalizedLocalNorth,
+  );
+  final double azimthAngleRaw = atan2(eastComponent, northComponent);
+  final double azimuthAngle = azimthAngleRaw > 0
+      ? azimthAngleRaw
+      : 2 * pi + azimthAngleRaw;
+  return azimuthAngle;
+}
 
-  /// Vector from the observer to the North Pole.  Note: This full 3D vector is
-  /// not particularly useful since it is NOT tangent to the surface of the
-  /// Earth.  To be an observer's actual North direction vector, this vector
-  /// needs to be projected onto the observer's tangent plane to the surface.
-  final Vector3 rN = reNorthPole - earthRadiusVector;
-
-  /// Vector from the observer, tangent to the surface of the Earth, pointing
-  /// North.  This is the correct vector to use to measure azimuth.
-  final Vector3 rNTang =
-      rN -
-      earthRadiusVector * earthRadiusVector.dot(rN) / pow(rEarth, 2).toDouble();
-
-  final Vector3 observerNorthAxis = rNTang.normalized();
-  final Vector3 observerUpAxis = earthRadiusVector.normalized();
-  final Vector3 observerEastAxis = observerNorthAxis.cross(observerUpAxis);
-
-  final double opNegNorthComponent = opNeg.dot(observerNorthAxis);
-  final double opNegEastComponent = opNeg.dot(observerEastAxis);
-  // atan2(y, x) with (East, North) naturally gives clockwise angle from North
-  // in [-pi, pi]
-  double azimuth = atan2(opNegEastComponent, opNegNorthComponent);
-  if (azimuth < 0) {
-    azimuth += 2 * pi;
-  }
-  return azimuth;
+double calculateSolarElevationAngle({
+  required Vector3 orbitalRadius,
+  required Vector3 earthRadius,
+  required Vector3 unitEarthRadius,
+}) {
+  final Vector3 sunlightToEarthLocation = orbitalRadius + earthRadius;
+  final double sinElevation =
+      -unitEarthRadius.dot(sunlightToEarthLocation) /
+      (sunlightToEarthLocation.length);
+  final double elevationAngle = asin(sinElevation.clamp(-1.0, 1.0));
+  return elevationAngle;
 }
 
 double calculateSolarStrengthRelativeToGlobalMax({
@@ -546,7 +467,7 @@ double calculateSolarStrengthRelativeToGlobalMax({
 
 // This is super dangerous because I am creating a loop that will NEVER end if
 // no root is found.  I am intententionally letting this go here and intend to
-// protect against this with at a higher level somehow.  Since this is going to
+// protect against this at a higher level somehow.  Since this is going to
 // run SO MUCH, I want to keep this is light as possible. Performance
 // improvement would be to code the function and prime function right in instead
 // of passing them.
@@ -567,4 +488,42 @@ double newtonRaphson({
   }
 
   return currentGuess;
+}
+
+class EarthLocationProjector {
+  EarthLocationProjector({required double latRad, required double lonRad})
+    : _rx0 = cos(latRad) * cos(lonRad),
+      _ry0 = cos(latRad) * sin(lonRad),
+      _zTermX = m02 * sin(latRad),
+      _zTermY = m12 * sin(latRad),
+      _zTermZ = m22 * sin(latRad);
+
+  final double _rx0;
+  final double _ry0;
+
+  // Since Earth's rotation around its own Z-axis doesn't change the local Z
+  // coordinate (sinLat), its contribution to the final 3D vector is constant
+  // for the entire 30,000-step batch.
+  final double _zTermX;
+  final double _zTermY;
+  final double _zTermZ;
+
+  // ==========================================================================
+  // 3. PER-TIME-STEP CALCULATION (Called ~30,000 times per batch)
+  // ==========================================================================
+  Vector3 computeUnitRadiusVector(double eraRad) {
+    final double cosERA = cos(eraRad);
+    final double sinERA = sin(eraRad);
+
+    // Step 1: Rotate surface vector around Earth's local Z-axis by ERA
+    final double rx1 = _rx0 * cosERA - _ry0 * sinERA;
+    final double ry1 = _rx0 * sinERA + _ry0 * cosERA;
+
+    // Step 2: Apply precomputed axial tilt + North Pole orientation
+    return Vector3(
+      m00 * rx1 + m01 * ry1 + _zTermX,
+      m10 * rx1 + m11 * ry1 + _zTermY,
+      m20 * rx1 + m21 * ry1 + _zTermZ,
+    );
+  }
 }

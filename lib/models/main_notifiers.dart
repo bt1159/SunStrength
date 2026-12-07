@@ -36,7 +36,7 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
   /// Method that pulls the [tz.Location], which is essentially the encoded
   /// timezone, from any coordinates.  Note, since [NamedLatLng] implements
   /// [LatLng], an input of either type can be used here.
-  tz.Location getTZFromLatLng(LatLng latLng) {
+  static tz.Location getTZFromLatLng(LatLng latLng) {
     tz.initializeTimeZones();
     tz.Location output;
 
