@@ -222,7 +222,7 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
     NamedLatLng? newDefaultLocation,
     bool? newTwelveHour,
     int? newDefaultYear,
-    MyColorScheme? newColorScheme,
+    NamedColorMap? newColorScheme,
   ) async {
     if (newDefaultLocation == null &&
         newTwelveHour == null &&
@@ -356,7 +356,7 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
     }
     if (value?.defaultYear == newYear) {
       print(
-        'inside updateYear, about to return because new value matches previous value',
+        'inside updateYear, about to escape because new value matches previous value',
       );
       return;
     }
@@ -387,7 +387,7 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
   }
 
   /// Update colorScheme
-  Future<void> updateColorScheme(MyColorScheme newColorScheme) async {
+  Future<void> updateColorScheme(NamedColorMap newColorScheme) async {
     if (kDebugMode) {
       print('running updateColorScheme with newYear: $newColorScheme');
     }

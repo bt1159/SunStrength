@@ -33,24 +33,24 @@ class DropdownColorschemeButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.all(kButtonTapTargetPadding),
-      child: Selector<SavedAppSettingsNot, MyColorScheme?>(
+      child: Selector<SavedAppSettingsNot, NamedColorMap?>(
         selector: (_, savedSettingsNotifier) =>
             savedSettingsNotifier.value?.colorScheme,
-        builder: (context, colorScheme, child) => DropdownMenu<MyColorScheme>(
+        builder: (context, colorScheme, child) => DropdownMenu<NamedColorMap>(
           initialSelection: colorScheme,
           label: const Text('Select Color Scheme'),
-          onSelected: (MyColorScheme? value) {
+          onSelected: (NamedColorMap? value) {
             if (value == null) {
               context.read<SavedAppSettingsNot>().clearColorScheme();
             } else {
               context.read<SavedAppSettingsNot>().updateColorScheme(value);
             }
           },
-          dropdownMenuEntries: List<DropdownMenuEntry<MyColorScheme>>.generate(
-            colorSchemes.length,
-            (index) => DropdownMenuEntry<MyColorScheme>(
-              value: colorSchemes[index],
-              label: colorSchemes[index].$1,
+          dropdownMenuEntries: List<DropdownMenuEntry<NamedColorMap>>.generate(
+            namedColorMaps.length,
+            (index) => DropdownMenuEntry<NamedColorMap>(
+              value: namedColorMaps[index],
+              label: namedColorMaps[index].$1,
             ),
           ),
         ),

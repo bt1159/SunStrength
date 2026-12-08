@@ -12,6 +12,7 @@ import '../models/chart_notifiers.dart';
 import '../models/helpers.dart';
 import '../models/main_notifiers.dart';
 import '../models/orbit_calcs.dart';
+import '../models/birdseye_helpers.dart';
 
 class BirdsEyeWidget extends StatelessWidget {
   const BirdsEyeWidget({super.key});
@@ -49,7 +50,7 @@ class BirdsEyeWidget extends StatelessWidget {
         final AzimuthChartData azimuthChartData = generateLists(
           osSingleDay: dayDataNotifier.value,
         );
-        return Selector<SavedAppSettingsNot, MyColorScheme?>(
+        return Selector<SavedAppSettingsNot, NamedColorMap?>(
           selector: (_, savedAppSettingsNotifier) =>
               savedAppSettingsNotifier.value?.colorScheme,
           shouldRebuild: (previous, next) => previous?.$1 != next?.$1,
@@ -142,16 +143,18 @@ class BirdsEyeWidget extends StatelessWidget {
   }
 }
 
-/// This uses h and k in order to get the right colorScheme mapped values.  It then uses that to
-/// create the circular gradient.  I could improve this slightly by instead sampling the strengths
-/// of the input data vs. their radial distance.  If, for instance, the data has a strength of 0.3,
-/// which always ties to the middle color, and has a radial distance 0.1, that is essentially a way
-/// of constructing the k/h vs. strength curve without needing to actually know the k and h.
+/// This uses h and k in order to get the right colorScheme mapped values.  It
+/// then uses that to create the circular gradient.  I could improve this
+/// slightly by instead sampling the strengths of the input data vs. their
+/// radial distance.  If, for instance, the data has a strength of 0.3, which
+/// always ties to the middle color, and has a radial distance 0.1, that is
+/// essentially a way of constructing the k/h vs. strength curve without needing
+/// to actually know the k and h.
 class BirdsEyePainter extends CustomPainter {
   final Iterable<Offset> points;
   final Iterable<double> positiveStrengths;
   final Iterable<tz.TZDateTime> tzDateTime;
-  final MyColorScheme colorScheme;
+  final NamedColorMap colorScheme;
   final Color appBackgroundColor;
   final double k;
   final double h;
@@ -593,7 +596,7 @@ class BirdsEyePainter extends CustomPainter {
     final double ratioIntercardinalApparentStrokeWidth = 1.07;
     final double labelPadding = 10;
 
-    final int colorSchemeIndex = colorSchemes.indexWhere(
+    final int colorSchemeIndex = namedColorMaps.indexWhere(
       (element) => element.$1 == colorScheme.$1,
     );
 
@@ -614,7 +617,7 @@ class BirdsEyePainter extends CustomPainter {
               solarElevationAngle: elevationAngle,
             ),
             false,
-            colorSchemes[colorSchemeIndex].$2,
+            namedColorMaps[colorSchemeIndex].$2,
           ),
         )
         .toList();

@@ -33,13 +33,13 @@ dependencies:
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
+  cupertino_icons: ^2.0.0
   timezone: ^0.11.0
   collection: ^1.19.1
   shared_preferences: ^2.5.5
   provider: ^6.1.5+1
   google_maps_flutter: ^2.11.0 # Or latest version
-  flutter_typeahead: ^5.2.0     # Great for custom autocomplete overlays
+  flutter_typeahead: ^7.0.1     # Great for custom autocomplete overlays
   http: ^1.2.0
   google_maps: ^8.2.0 # Matches the underlying JS library hooks
   dartz: ^0.10.1
@@ -56,7 +56,7 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  mocktail: ^0.3.0
+  mocktail: ^1.0.5
   integration_test:
     sdk: flutter
 

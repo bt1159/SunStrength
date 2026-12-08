@@ -60,8 +60,8 @@ const kDebugMode = true;
 /// Plenty of accuracy to define list of leap years
 bool isLeapYear(int y) => (y % 4 == 0) && (y % 100 != 0 || y % 400 == 0);
 
-/// Sets default [MyColorScheme] as backup throughout app
-final MyColorScheme constMyColorScheme = colorSchemes.first;
+/// Sets default [NamedColorMap] as backup throughout app
+final NamedColorMap constMyColorScheme = namedColorMaps.first;
 
 /// Outputs a vector with four [double] values from 0 to 255 representing r, g,
 /// b, a.  [strength] must be between 0 and 1, inclusive.
@@ -281,7 +281,7 @@ class ChartSettings {
 ///       (`false`) format.
 /// * [defaultYear]: The nullable calendar year selected by default when the app
 ///       opens.
-/// * [colorScheme]: The active [MyColorScheme] palette for rendering charts.
+/// * [colorScheme]: The active [NamedColorMap] palette for rendering charts.
 /// {@endtemplate}
 class AppSettings {
   /// {@macro AppSettings}
@@ -289,21 +289,21 @@ class AppSettings {
     this.defaultLocation,
     bool? twelveHour,
     int? defaultYear,
-    MyColorScheme? colorScheme,
+    NamedColorMap? colorScheme,
   }) : defaultYear = defaultYear ?? tz.TZDateTime.now(tz.UTC).year,
        twelveHour = twelveHour ?? true,
-       colorScheme = colorScheme ?? colorSchemes.first;
+       colorScheme = colorScheme ?? namedColorMaps.first;
 
   final NamedLatLng? defaultLocation;
   final bool twelveHour;
   final int? defaultYear;
-  final MyColorScheme colorScheme;
+  final NamedColorMap colorScheme;
 
   factory AppSettings.fromSaved(SharedPreferences prefs) {
     NamedLatLng? newDefaultLocation;
     bool twelveHour = true;
     int? newDefaultYear;
-    MyColorScheme? newColorScheme;
+    NamedColorMap? newColorScheme;
 
     // Parse out location
     final String? savedLocJsonString = prefs.getString(
@@ -330,7 +330,7 @@ class AppSettings {
     // Parse out colorScheme
     final String? savedColorSchemeJsonString = prefs.getString('colorScheme');
     if (savedColorSchemeJsonString != null) {
-      newColorScheme = colorSchemes.firstWhereOrNull(
+      newColorScheme = namedColorMaps.firstWhereOrNull(
         (element) => element.$1 == savedColorSchemeJsonString,
       );
     }
@@ -473,6 +473,10 @@ Future<ChartImageContainer> generateChartImage({
   return output;
 }
 
+/// Wrapper class that packages a [ui.Image] along with the raw sun strength
+/// data that it projects.
+///
+/// Note that the structure of [rawMatrixData] should match that of [image]
 class ChartImageContainer {
   ChartImageContainer({required this.image, required this.rawMatrixData});
 
@@ -480,17 +484,19 @@ class ChartImageContainer {
   final List<List<double>> rawMatrixData;
 }
 
+/// Convenience class that simplified selecting a [Colormap] using the [String]
+/// name, and vice versa
 abstract class ColorMapPicker {
   ColorMapPicker();
 
-  static String getName(Colormap colormap) => colorSchemes
+  static String getName(Colormap colormap) => namedColorMaps
       .firstWhere(
         (element) => element.$2 == colormap,
         orElse: () => ('turbo', Colormaps.turbo),
       )
       .$1;
 
-  static Colormap getMap(String? name) => colorSchemes
+  static Colormap getMap(String? name) => namedColorMaps
       .firstWhere(
         (element) => element.$1 == name,
         orElse: () => ('turbo', Colormaps.turbo),
@@ -498,15 +504,17 @@ abstract class ColorMapPicker {
       .$2;
 }
 
-typedef MyColorScheme = (String name, Colormap colormap);
-typedef MyColorSchemes = List<MyColorScheme>;
-final MyColorSchemes colorSchemes = [
+/// Typedef that bundles [Colormap] with its "official" name
+typedef NamedColorMap = (String name, Colormap colormap);
+
+/// Immutable list of the color schemes available in this app
+final List<NamedColorMap> namedColorMaps = [
   ('turbo', Colormaps.turbo),
   ('gist_heat', Colormaps.gist_heat),
   ('hot', Colormaps.hot),
 ];
 
-/// J2000
+/// J2000 epoch
 final tz.TZDateTime date0J2000 = tz.TZDateTime.utc(2000, 1, 1, 12, 0, 0);
 
 /// {@template OrbSolValues} The final solar strength and all the supporting
@@ -559,6 +567,8 @@ class OrbSolValues {
         this.solarStrengthsLocalRelativeToGlobalMax,
   );
 
+  /// Creates OrbSolValues object in which only the strength is valid.  This is
+  /// used when create these objects to go along with a color scale chart.
   OrbSolValues.strengthOnly({
     required this.solarStrengthsLocalRelativeToGlobalMax,
   }) : tzDateTime = date0J2000,
@@ -573,17 +583,43 @@ class OrbSolValues {
        solarElevationAngle = 0,
        solarAzimuthAngle = 0;
 
+  /// Timezone-aware datetime for the instant of these calculations
   final tz.TZDateTime tzDateTime;
+
+  /// Hours elapsed between J2000 epoch and [tzDateTime]
   final double hOffsetFromJ2000;
+
+  /// Angle in radians of rotation (reduced) between prime meridian and first
+  /// point of Ares as of this instant.  This is used to orient the location on
+  /// Earth defined by longitude into the 3D coordinate system
   final double earthRotationAngle;
+
+  /// {@macro MA}
   final double meanAnomaly;
+
+  /// {@macro EA}
   final double eccentricAnomaly;
+
+  /// {@macro TA}
   final double trueAnomaly;
+
+  /// Instantaneous distance from sun to Earth, a scalar
   final double orbitalRadiusMag;
+
+  /// Vector from sun to center of Earth
   final Vector3 orbitalRadius;
+
+  /// Vector from center of Earth to location for this data point
   final Vector3 earthRadius;
+
+  /// Angle of sun above horizon at this location and instant, in radians
   final double solarElevationAngle;
+
+  /// Compass direction of sun in radians, North is 0
   final double solarAzimuthAngle;
+
+  /// Ratio of sun's strength at location and instant relative to its max
+  /// strength at Equator at sea level
   final double solarStrengthsLocalRelativeToGlobalMax;
 
   @override
@@ -626,9 +662,8 @@ class OrbSolValues {
 
 /// {@template ImagePainter}
 ///
-/// This widget takes an [ui.Image] object as an input actually "paints" that
-/// into a widget. This way, this widget is given a canvas and a size and
-/// applies the [image] to that.
+/// Widget that actually "paints" an [ui.Image] object . This way, this widget
+/// is given a canvas and a size and applies the [image] to that.
 ///
 /// {@endtemplate}
 class ImagePainter extends CustomPainter {
@@ -668,74 +703,23 @@ class ImagePainter extends CustomPainter {
   }
 }
 
+/// Typedef of information relevant when looking up the data for a current
+/// hover-based tooltip
 typedef TooltipInfo = ({
   Offset hoverBoxPosition,
   String tooltipText12,
   String tooltipText24,
 });
 
-typedef AzimuthChartData = ({
-  Iterable<Offset> solarDataOffsets,
-  Iterable<double> solarDataStrengths,
-  Iterable<tz.TZDateTime> tzDateTime,
-});
-
-extension TZDateTimeOnHour on tz.TZDateTime {
-  bool get isOnTheHour {
-    return this == tz.TZDateTime(location, year, month, day, hour);
-  }
-}
-
-/// Calculates two points (p1, p2) centered on [centerPoint], aligned with
-/// [circleCenter], with a total length of [strokeWidth].
-({Offset p1, Offset p2}) calculateSegment({
-  required Offset centerPoint,
-  required Offset circleCenter,
-  required double strokeWidth,
-}) {
-  // 1. Get the direction vector from circleCenter to centerPoint
-  Offset direction = centerPoint - circleCenter;
-  double distance = direction.distance;
-
-  // Handle edge case where both centers are at the exact same coordinates
-  if (distance == 0) {
-    return (
-      p1: centerPoint - Offset(strokeWidth / 2, 0),
-      p2: centerPoint + Offset(strokeWidth / 2, 0),
-    );
-  }
-
-  // 2. Normalize the vector to get a unit direction vector
-  Offset unitDirection = direction / distance;
-
-  // 3. Find half the length to offset from the centerPoint
-  double halfLength = strokeWidth / 2.0;
-
-  // 4. Calculate p1 and p2 symmetrically around centerPoint
-  Offset p1 = centerPoint - (unitDirection * halfLength);
-  Offset p2 = centerPoint + (unitDirection * halfLength);
-
-  return (p1: p1, p2: p2);
-}
-
-Offset getPerpendicularUnitVector(Offset p1, Offset p2) {
-  final double dx = p2.dx - p1.dx;
-  final double dy = p2.dy - p1.dy;
-
-  final double distance = sqrt(dx * dx + dy * dy);
-
-  // Prevent division by zero if the points are identical
-  if (distance == 0.0) {
-    return Offset.zero;
-  }
-
-  // Swap components, negate one, and divide by the distance
-  return Offset(-dy / distance, dx / distance);
-}
-
 const double kButtonTapTargetPadding = 4.0;
 
+/// {@template MainScaffoldDrawer}
+///
+/// Widget re-used as [Scaffold.drawer] in any screen in the app.
+///
+/// {@endtemplate}
 class MainScaffoldDrawer extends StatelessWidget {
+  /// {@macro MainScaffoldDrawer}
   const MainScaffoldDrawer({super.key});
 
   @override
@@ -793,14 +777,25 @@ class MainScaffoldDrawer extends StatelessWidget {
   }
 }
 
+/// {@template YearPickerTile}
+///
+/// Widget used in [MainScaffoldDrawer] to pick the year to illustrate by
+/// launching a dialog box
+///
+/// {@endtemplate}
 class YearPickerTile extends StatefulWidget {
+  /// {@macro YearPickerTile}
   const YearPickerTile({super.key});
 
   @override
   State<YearPickerTile> createState() => _YearPickerTileState();
 }
 
+/// {@macro YearPickerTile}
 class _YearPickerTileState extends State<YearPickerTile> {
+  /// The currently selected year inside the launched [AlertDialog].  This value
+  /// gets updated as soon as the user selects a new value.  It only gets sent
+  /// to [SavedAppSettingsNot] if the users selects the OK button.
   DateTime currentYear = DateTime.now();
 
   @override
@@ -834,10 +829,7 @@ class _YearPickerTileState extends State<YearPickerTile> {
       actions: [
         TextButton(
           onPressed: () {
-            if (currentYear.year !=
-                context.read<SavedAppSettingsNot>().value?.defaultYear) {
-              context.read<SavedAppSettingsNot>().updateYear(currentYear.year);
-            }
+            context.read<SavedAppSettingsNot>().updateYear(currentYear.year);
             Navigator.of(context).pop<bool>(true);
           },
           child: const Text('Ok'),
@@ -851,27 +843,24 @@ class _YearPickerTileState extends State<YearPickerTile> {
   }
 }
 
-// 1. Declare the global JS Object class wrapper
-@JS('Object')
-extension type JSObjectClass._(JSObject _) implements JSObject {
-  // 2. Bind directly to JavaScript's native Object.keys() method
-  external static JSArray<JSString> keys(JSObject object);
-}
+// @JS('Object')
+// extension type JSObjectClass._(JSObject _) implements JSObject {
+//   external static JSArray<JSString> keys(JSObject object);
+// }
 
-// --- Usage inside your function ---
-List<String> inspectObject(JSObject someJsObject) {
-  // Get the keys as a JavaScript Array of JS Strings
-  final JSArray<JSString> jsKeys = JSObjectClass.keys(someJsObject);
+// List<String> inspectObject(JSObject someJsObject) {
+//   // Get the keys as a JavaScript Array of JS Strings
+//   final JSArray<JSString> jsKeys = JSObjectClass.keys(someJsObject);
 
-  // Convert it cleanly to a standard Dart List<String> to view or loop over
-  final List<String> dartKeys = jsKeys.toDart
-      .map((jsStr) => jsStr.toDart)
-      .toList();
+//   // Convert it cleanly to a standard Dart List<String> to view or loop over
+//   final List<String> dartKeys = jsKeys.toDart
+//       .map((jsStr) => jsStr.toDart)
+//       .toList();
 
-  // Now you can safely use it like a regular list:
+//   // Now you can safely use it like a regular list:
 
-  return dartKeys;
-}
+//   return dartKeys;
+// }
 
 typedef C<T> = Consumer<T>;
 typedef S<A, S> = Selector<A, S>;
@@ -880,9 +869,11 @@ typedef CNPP<T, R extends ChangeNotifier?> = ChangeNotifierProxyProvider<T, R>;
 typedef CNPP2<T, T2, R extends ChangeNotifier?> =
     ChangeNotifierProxyProvider2<T, T2, R>;
 
-/// {@template FlexibleSometimesWidget} This widget is inteded to be a child of
-/// a [RowToColumnRenderWidget].  It allows its child widget to be flexible in
-/// the Row layout, the Column layout, both, or neither.
+/// {@template FlexibleSometimesWidget}
+///
+/// This widget is inteded to be a child of a [RowToColumnRenderWidget].  It
+/// allows its child to be flexible in the Row layout, the Column layout, both,
+/// or neither.
 ///
 /// {@endtemplate}
 class FlexibleSometimesWidget
@@ -913,6 +904,9 @@ class FlexibleSometimesWidget
   /// a row. Setting this causes flexH and fitH to be ignored.
   final double? maxWidthRow;
 
+  /// Constructor to create [FlexibleSometimesWidget] that has a
+  /// [rowColumnCutOffWidth] and a [maxWidthRow] (i.e., a min and a max) instead
+  /// of defining a FlexFit
   const FlexibleSometimesWidget.minMax({
     super.key,
     this.rowColumnCutoffWidth,
@@ -923,6 +917,8 @@ class FlexibleSometimesWidget
   }) : fitH = null,
        flexH = 1;
 
+  /// Constructor to create [FlexibleSometimesWidget] that has a
+  /// defines a FlexFit horizontally instead of the min/max approach
   const FlexibleSometimesWidget.flexH({
     super.key,
     this.flexH = 1,
@@ -933,6 +929,8 @@ class FlexibleSometimesWidget
   }) : rowColumnCutoffWidth = null,
        maxWidthRow = null;
 
+  /// Constructor to create [FlexibleSometimesWidget] that lays out as a
+  /// standard widget, not using FlexFit or the min/max approach
   const FlexibleSometimesWidget.rigidH({
     super.key,
     this.flexV = 1,
@@ -1004,9 +1002,10 @@ class FlexibleSometimesWidget
   Type get debugTypicalAncestorWidgetClass => RowToColumnRenderWidget;
 }
 
-/// {@template RowToColumnRenderWidget} Widget associated with
-/// [RowToColumnRenderObject].  All parameters passed through directly, or
-/// nearly so, to that Render Object.
+/// {@template RowToColumnRenderWidget}
+/// 
+/// Widget associated with [RowToColumnRenderObject].  All parameters passed
+/// through directly, or nearly so, to that Render Object.
 ///
 /// This widget is designed to lay its children out in a simulated [Row] if
 /// there is enough width available.  If not, it lays them out similar to a
@@ -1018,18 +1017,31 @@ class FlexibleSometimesWidget
 ///
 /// Any standard widget can be used as a child, but subclasses of [Flexible]
 /// will not work the way they would in a Row or Column.  Instead, for widgets
-/// that shoudl be flexible or are sometimes flexible, use
+/// that should be flexible or are sometimes flexible, use
 /// [FlexibleSometimesWidget].
 ///
-/// I am having a problem with the design of this widget and how it uses
-/// FlexibleSometimesWidgets. The problem is, when there is more space then
-/// needed by the rigidH children and the sum of the rowCutOffs, how do I
-/// allocate that extra width?  All to the min maxes AND THEN the flexibles?
-/// That seems weird, but maybe that makes sense.  Also, if there is more width
-/// than required by the cut offs, how do I allocate that width to just the min
-/// maxes?  I will assume, for now, they will all get an equal portion.  But, is
-/// it that they will all grow the percentage or they will all get an equal
-/// number of pixels?
+/// Overview or layout process:
+/// - First, object checks if there is enough width available to lay out as a
+///   row.   To do this, it ignores flexible widgets, adds the widths of rigid
+///   widgets and the minimum cutoff widths of min/max widgets.  If there is
+///   enough width, this object will definitely lay out as a row.
+/// - Laying out as a row:
+/// -- Check if there is enough wdith available for rigid children and for
+/// min/max children to get their fulll cutoff widths.
+/// -- If so:
+/// --- Size rigid children and min/max children.  Then, size expanded and loose children according
+/// to remaining size.
+/// --- If there is no size left over, flexible children get no size.
+/// --- After sizing, determine location based on alignments.
+/// -- If not:
+/// --- Size rigid children.  All the remaining width will be given to the
+/// min/max children.  Go through an iterative process to distribute width so
+/// that each min/max child gets the same amount until it hits its cutoff.  At
+/// that point, it stops and gets that width.  The remaining width continues to
+/// be handed out to min/max children that have not yet hit their min/max
+/// widths.
+/// - Laying out as a columne:
+/// 
 ///
 /// {@endtemplate}
 class RowToColumnRenderWidget extends MultiChildRenderObjectWidget {
@@ -1047,13 +1059,34 @@ class RowToColumnRenderWidget extends MultiChildRenderObjectWidget {
     super.children,
   });
 
+  /// [MainAxisAlignment] to use if laying out as a [Row].  See also
+  /// [Row.mainAxisAlignment]
   final MainAxisAlignment rowMainAxisAlignment;
+
+  /// [MainAxisSize] to use if laying out as a [Row].  See also
+  /// [Row.mainAxisSize]
   final MainAxisSize rowMainAxisSize;
+
+  /// [CrossAxisAlignment] to use if laying out as a [Row].  See also
+  /// [Row.crossAxisAlignment]
   final CrossAxisAlignment rowCrossAxisAlignment;
+
+  /// [MainAxisAlignment] to use if laying out as a [Column].  See also
+  /// [Column.mainAxisAlignment]
   final MainAxisAlignment columnMainAxisAlignment;
+
+  /// [MainAxisSize] to use if laying out as a [Column].  See also
+  /// [Column.mainAxisSize]
   final MainAxisSize columnMainAxisSize;
+
+  /// [CrossAxisAlignment] to use if laying out as a [Column].  See also
+  /// [Column.crossAxisAlignment]
   final CrossAxisAlignment columnCrossAxisAlignment;
+
+  /// [double] to use if laying out as a [Row].  See also [Row.spacing]
   final double rowSpacing;
+
+  /// [double] to use if laying out as a [Column].  See also [Column.spacing]
   final double columnSpacing;
 
   @override
@@ -1095,7 +1128,18 @@ class RowToColumnRenderWidget extends MultiChildRenderObjectWidget {
   }
 }
 
+/// {@template RowToColumnRenderParentData}
+/// 
+/// Customized version of [FlexParentData] that is intended to be used for
+/// children of [RowToColumnRenderWidget].  See [FlexibleSometimesWidget] for
+/// definitions of parameters.
+///
+/// Note that this class has overriden setters that handle the occurence when
+/// Flexible or Expanded widgets set their flex or fit values.
+/// 
+/// {@endtemplate}
 class RowToColumnRenderParentData extends FlexParentData {
+  /// {@macro RowToColumnRenderParentData}
   RowToColumnRenderParentData({
     this.flexV = 0,
     this.fitV,
@@ -1142,10 +1186,17 @@ class RowToColumnRenderParentData extends FlexParentData {
   }
 }
 
-/// {@template RowToColumnRenderObject} Render Object configured by
-/// [RowToColumnRenderWidget].  All parameters passed directly, or nearly so,
-/// from that widget to that Render Object.
+/// {@template RowToColumnRenderObject}
+///
+/// Render Object configured by [RowToColumnRenderWidget].  All parameters
+/// passed directly, or nearly so, from that widget.
+///
+///
 /// {@endtemplate}
+/// 
+/// Note from widget:
+/// 
+/// {@macro RowToColumnRenderWidget}
 class RowToColumnRenderObject extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, RowToColumnRenderParentData>,
@@ -1166,6 +1217,8 @@ class RowToColumnRenderObject extends RenderBox
     this.keyText,
   });
 
+  /// The key of the widget passed as a string.  This is for tracking/debugging
+  /// purposes only.
   String? keyText;
 
   MainAxisAlignment _rowMainAxisAlignment;
@@ -2940,7 +2993,7 @@ extension PathDrawingSugar on Canvas {
 }
 
 extension type const SolarXFormedPosAndData._(
-  ({Offset screenPos, OrbSolValues data}) _value
+  ({Offset screenPos, OrbSolValues data}) _value,
 ) {
   const SolarXFormedPosAndData({
     required Offset screenPos,

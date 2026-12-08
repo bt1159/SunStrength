@@ -231,7 +231,7 @@ class _GlobeVizHolderState extends State<GlobeVizHolder> {
 
   @override
   Widget build(BuildContext context) {
-    return Selector<SavedAppSettingsNot, MyColorScheme?>(
+    return Selector<SavedAppSettingsNot, NamedColorMap?>(
       selector: (_, savedAppSettingsNotifier) =>
           savedAppSettingsNotifier.value?.colorScheme,
       shouldRebuild: (previous, next) => previous?.$1 != next?.$1,

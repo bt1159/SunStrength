@@ -161,7 +161,7 @@ class _YearlyChartState extends State<YearlyChart> {
                         child: GestureDetector(
                           onTap: () =>
                               context.read<DayDataNot>().value = osSingleDay,
-                          child: Selector<SavedAppSettingsNot, MyColorScheme?>(
+                          child: Selector<SavedAppSettingsNot, NamedColorMap?>(
                             selector: (_, savedAppSettingsNotifier) =>
                                 savedAppSettingsNotifier.value?.colorScheme,
                             shouldRebuild: (previous, next) =>

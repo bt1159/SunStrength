@@ -1,0 +1,5 @@
+{
+  "dart.flutterTestAdditionalArgs": [
+    "--enable-experiment=private-named-parameters"
+  ]
+}
