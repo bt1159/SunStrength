@@ -889,40 +889,44 @@ class CelestialAngles {
   }
 }
 
-// At the top of this page is this line: import
-// 'package:vector_math/vector_math_64.dart' hide Colors;
-
 extension Vector2ToOffset on Vector2 {
+  /// Simple conversion from [Vector2] to [Offset]
   Offset get toOffset => Offset(x, y);
 }
 
 extension Vector3ToOffset on Vector3 {
+  /// Simple conversion from [Vector3] to [Offset] that ignores [z]
   Offset get toOffset => Offset(x, y);
 }
 
 extension Vector4ToColor on Vector4 {
+  /// Simple conversion from [Vector4] to [Color] that maps the following:
+  /// * [w] to [Color.a]
+  /// * [x] to [Color.r]
+  /// * [y] to [Color.g]
+  /// * [z] to [Color.b]
   Color get toColor =>
       Color.fromARGB(w.toInt(), x.toInt(), y.toInt(), z.toInt());
 }
 
-typedef SolarPathHourlyData = ({
-  tz.TZDateTime tzDateTime,
-  Offset centerPoint,
-  Offset normalVHat,
-});
+/// Simple class that defines the key information for a single data point along
+/// the solar path as it is required by the BirdsEye widgets
+class SolarPathHourlyData {
+  const SolarPathHourlyData({
+    required this.tzDateTime,
+    required this.centerPoint,
+    required this.normalVHat,
+  });
 
-enum AzChartSize { small, medium, large }
-
-class AzChartSizeNotifier extends ValueNotifier<AzChartSize> {
-  AzChartSizeNotifier(super.value);
+  final tz.TZDateTime tzDateTime;
+  final Offset centerPoint;
+  final Offset normalVHat;
 }
-
-typedef AzChartSizeComplete = ({double width, AzChartSize azChartSize});
 
 extension ColorManipulations on Color {
   /// Method that generates a new color based on this one except with its
-  /// saturation reduced by [amount]%.  If the original color only has 50%, if
-  /// deafults are used, it will then have 25%.
+  /// saturation reduced by [amount]%.  If the original color only has 50% and
+  /// if deafults are used it will then have 25%.
   Color desaturated([double amount = 0.5]) {
     final HSLColor hsl = HSLColor.fromColor(this);
     // Clamp ensures saturation stays within the valid 0.0 to 1.0 range
@@ -932,6 +936,9 @@ extension ColorManipulations on Color {
     return desaturated.toColor();
   }
 
+  /// Method that generates a new color based on this one except with its
+  /// lightness reduced by [amount]%.  If the original color only has 50% and if
+  /// defaults are used, it will then have 25%.
   Color darkened([double amount = 0.5]) {
     final HSLColor hsl = HSLColor.fromColor(this);
     // Clamp ensures saturation stays within the valid 0.0 to 1.0 range
@@ -942,8 +949,11 @@ extension ColorManipulations on Color {
   }
 }
 
-class GreatCircleXFormedData {
-  const GreatCircleXFormedData({
+/// Simple class the contains the relevation information for any Great Circle
+/// (e.g., the equator) that has been transformed by the 3D transformation
+/// matrix in order to then be painted onto the globe widget visualization.
+class GreatCircleTransformedData {
+  const GreatCircleTransformedData({
     required this.minorRadius,
     required this.tiltAngle,
     required this.frontFacing,

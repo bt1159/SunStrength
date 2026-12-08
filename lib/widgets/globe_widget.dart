@@ -594,7 +594,7 @@ class GlobePainter extends CustomPainter {
     }).toList();
   }
 
-  static GreatCircleXFormedData xFormGreatCircle({
+  static GreatCircleTransformedData xFormGreatCircle({
     required v.Quaternion canvasRot,
     required v.Vector3 unrotatedNormal,
     required double radius,
@@ -604,7 +604,7 @@ class GlobePainter extends CustomPainter {
     );
     final double tiltAngle = atan2(n.y, n.x) + pi / 2;
 
-    return GreatCircleXFormedData(
+    return GreatCircleTransformedData(
       minorRadius: n.z.abs() * radius,
       tiltAngle: tiltAngle,
       frontFacing: n.z < 0,
@@ -619,7 +619,7 @@ class GlobePainter extends CustomPainter {
     required Canvas canvas,
     required Offset centerOffset,
   }) {
-    final GreatCircleXFormedData greatCircleData = xFormGreatCircle(
+    final GreatCircleTransformedData greatCircleData = xFormGreatCircle(
       canvasRot: canvasRot,
       unrotatedNormal: unrotatedNormal,
       radius: majorRadius,
@@ -1361,7 +1361,7 @@ class GlobePainter extends CustomPainter {
     // of a radial line on a true circle that would pass through the final point (i.e.,
     // eccentric anomaly).
 
-    final GreatCircleXFormedData grass = xFormGreatCircle(
+    final GreatCircleTransformedData grass = xFormGreatCircle(
       canvasRot: canvasRot,
       unrotatedNormal: v.Vector3(0, -1, 0),
       radius: globeR0,

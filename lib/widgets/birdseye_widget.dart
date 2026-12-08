@@ -468,7 +468,7 @@ class BirdsEyePainter extends CustomPainter {
     // Use that filtered list to gather all data for those points needed to create ribbon breaks and text labels
     final Iterable<SolarPathHourlyData> hourMarkerCenterPoints =
         hourMarkerIndeces.map(
-          (e) => (
+          (e) => SolarPathHourlyData(
             tzDateTime: e.$2,
             centerPoint: correctedPoints.elementAt(e.$1),
             normalVHat: getPerpendicularUnitVector(

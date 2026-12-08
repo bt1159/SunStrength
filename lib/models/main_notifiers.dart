@@ -1,11 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:lat_lng_to_timezone/lat_lng_to_timezone.dart' as tzmap;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sun_strength_app/models/helpers.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
-import 'helpers.dart';
+import 'helpers.dart' as h show kDebugMode;
 
 /// {@template ChartSettingsNot}
 /// A [ValueNotifier] that holds the [ChartSettings] object, which contains the
@@ -50,7 +52,7 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
         'inside CurrentChartSettingsNotifier.getTZFromLocation, lat and lon have yielded a valid tz, output.name: ${output.name}',
       );
     } catch (error) {
-      if (kDebugMode) {
+      if (h.kDebugMode) {
         print(error);
       }
       output = tz.getLocation("America/New_York");
@@ -87,7 +89,7 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
       value = newValue;
     }
     savedChartSettingsLoaded = true;
-    if (kDebugMode) {
+    if (h.kDebugMode) {
       print(
         'CurrentChartSettingsNotifier just updated from savedChartSettings',
       );
@@ -179,11 +181,11 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
   /// calls [_loadSettingsFromStorage], which will load the settings, overwrite
   /// [value] and then call [notifyListeners].
   SavedAppSettingsNot() : super(null) {
-    if (kDebugMode) {
+    if (h.kDebugMode) {
       print('Starting SavedSettingsNotifier constructor');
     }
     _loadSettingsFromStorage();
-    if (kDebugMode) {
+    if (h.kDebugMode) {
       print('finished SavedSettingsNotifier constructor');
     }
   }
@@ -194,7 +196,7 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
   /// Load from localStorage on boot
   // CALLS NOTIFYLISTENERS
   Future<void> _loadSettingsFromStorage() async {
-    if (kDebugMode) {
+    if (h.kDebugMode) {
       print('Starting SavedSettingsNotifier._loadSettingsFromStorage');
     }
     try {
@@ -209,7 +211,7 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
       _isInitialized = true;
     }
 
-    if (kDebugMode) {
+    if (h.kDebugMode) {
       print('Finished SavedSettingsNotifier._loadSettingsFromStorage');
     }
   }
@@ -254,7 +256,7 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
     if (newColorScheme != null) {
       await prefs.setString('colorScheme', newColorScheme.$1);
     }
-    if (kDebugMode) {
+    if (h.kDebugMode) {
       print('just finished saving new settings: value: $value');
     }
   }
@@ -269,7 +271,7 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
     await prefs.remove('twelveHour');
     await prefs.remove('default_solar_year');
     await prefs.remove('colorScheme');
-    if (kDebugMode) {
+    if (h.kDebugMode) {
       print('just finished clearing saved settings, value: $value');
     }
   }
@@ -280,12 +282,12 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
       'triggered updateLocation, newLocation: $newLocation, value?.defaultLocation: ${value?.defaultLocation}',
     );
     if (value?.defaultLocation == newLocation) {
-      if (kDebugMode) {
+      if (h.kDebugMode) {
         print('decided newLocation matches old location');
       }
       return;
     }
-    if (kDebugMode) {
+    if (h.kDebugMode) {
       print('decided newLocation does not match old location');
     }
     final AppSettings settings = AppSettings(
@@ -314,7 +316,7 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
 
   /// Update twelveHour from the selection screen
   Future<void> updateTwelveHour(bool twelveHour) async {
-    if (kDebugMode) {
+    if (h.kDebugMode) {
       print('running updateTwelveHour with twelveHour: $twelveHour');
     }
     if (value?.twelveHour == twelveHour) {
@@ -351,7 +353,7 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
 
   /// Update year from the selection screen
   Future<void> updateYear(int newYear) async {
-    if (kDebugMode) {
+    if (h.kDebugMode) {
       print('running updateYear with newYear: $newYear');
     }
     if (value?.defaultYear == newYear) {
@@ -388,7 +390,7 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
 
   /// Update colorScheme
   Future<void> updateColorScheme(NamedColorMap newColorScheme) async {
-    if (kDebugMode) {
+    if (h.kDebugMode) {
       print('running updateColorScheme with newYear: $newColorScheme');
     }
     if (value?.colorScheme == newColorScheme) {
@@ -428,9 +430,16 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
   /// more need for this, remove this override.
   @override
   notifyListeners() {
-    if (kDebugMode) {
+    if (h.kDebugMode) {
       print('running SavedSettingsNotifier.notifyListeners()');
     }
     super.notifyListeners();
   }
 }
+
+class AzChartSizeNotifier extends ValueNotifier<AzChartSize> {
+  AzChartSizeNotifier(super.value);
+}
+
+/// Simple enum that encodes the size of the azimuth chart.
+enum AzChartSize { small, medium, large }
