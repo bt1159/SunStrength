@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:sun_strength_app/models/row_to_column.dart';
 
 import '../models/chart_notifiers.dart';
 import '../models/helpers.dart';
