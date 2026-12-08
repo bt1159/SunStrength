@@ -15,7 +15,7 @@ import '../models/helpers.dart';
 import '../models/main_notifiers.dart';
 
 /// {@template PublicChartRenderObjectWidget}
-/// Public Widget that constains the a [_ChartRenderObjectWidget] and also super-imposes the hover tooltip when showing.
+/// Public Widget that contains the a [_ChartRenderObjectWidget] and also super-imposes the hover tooltip when showing.
 /// {@endtemplate}
 class YearlyChart extends StatefulWidget {
   /// {@macro PublicChartRenderObjectWidget}
@@ -289,7 +289,7 @@ class _FutureBuilderChartImageState extends State<FutureBuilderChartImage> {
     }
     final int pixelW = (widget.orbitAndSolarValuesIterable.length / pixelH)
         .toInt();
-    final Future<ChartImageContainer> output = generateColorImageInContainer(
+    final Future<ChartImageContainer> output = generateChartImage(
       orbitAndSolarValuesList: widget.orbitAndSolarValuesIterable,
       pixelWidth: pixelW,
       colormap: widget.colormap,

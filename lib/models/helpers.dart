@@ -146,7 +146,7 @@ extension LatFix on double {
   double latitudeFix() => ((this + 90.0) % 360.0) - 180.0 < 0
       ? 90.0 + (((this + 90.0) % 360.0) - 180.0)
       : 90.0 - (((this + 90.0) % 360.0) - 180.0);
-  
+
   /// Method that converts longitudes in degrees that are in the incorrect range
   /// for this app
   double longitudeFix() => ((this + 180.0) % 360.0) - 180.0;
@@ -214,8 +214,8 @@ class NamedLatLng implements LatLng {
   Object toJson() => toMap;
 }
 
-/// {@template ChartSettings} 
-/// 
+/// {@template ChartSettings}
+///
 /// A container for the inputs driving the
 /// visualization(s) currently being displayed.
 ///
@@ -265,7 +265,7 @@ class ChartSettings {
 }
 
 /// {@template AppSettings}
-/// 
+///
 /// This class is a container for all the settings that a user will store
 /// between app sessions.
 ///
@@ -366,8 +366,8 @@ class AppSettings {
       Object.hash(defaultLocation, twelveHour, defaultYear, colorScheme);
 }
 
-/// [Future] function that generates the sun strength chart [ui.Image] given the
-/// data points.  Sometimes, this [ui.Image] is wrapped inside of a
+/// [Future] function that converts the raw data in OrbSolValues into an actual
+/// [ui.Image] and packages that along with a structured list of the actual sun strength data.  Sometimes, this [ui.Image] is later wrapped inside of a
 /// [ChartImageContainer] in the [generateColorImageInContainer] method.
 ///
 /// The main work of this function is to receive the long, one-dimensional list
@@ -381,8 +381,7 @@ class AppSettings {
 /// pixels, the bottom-most pixel is first.  The left-most column of pixels is
 /// first.  This ordering is driven by the calculation of solar strength where
 /// the morning is at the bottom of the chart.
-Future<({ui.Image image, List<List<double>> rawMatrixData})>
-generateColorImage({
+Future<ChartImageContainer> generateChartImage({
   required List<OrbSolValues> orbitAndSolarValuesList,
   required int pixelWidth,
   Colormap? colormap,
@@ -466,56 +465,18 @@ generateColorImage({
 
   final ui.Codec codec = await descriptor.instantiateCodec();
   final ui.FrameInfo frame = await codec.getNextFrame();
-
-  return (image: frame.image, rawMatrixData: rawMatrixData);
-}
-
-Future<ChartImageContainer> generateColorImageInContainer({
-  required List<OrbSolValues> orbitAndSolarValuesList,
-  required int pixelWidth,
-  Colormap? colormap,
-}) async {
-  if (orbitAndSolarValuesList.length % pixelWidth != 0) {
-    throw InvalidPixelWidth(
-      pixelWidth: pixelWidth,
-      iterableLength: orbitAndSolarValuesList.length,
-    );
-  }
-
-  final (:image, :rawMatrixData) = await generateColorImage(
-    orbitAndSolarValuesList: orbitAndSolarValuesList,
-    pixelWidth: pixelWidth,
-    chart: true,
-    colormap: colormap,
-  );
   final ChartImageContainer output = ChartImageContainer(
-    image: image,
-    leapYear: pixelWidth == 366,
+    image: frame.image,
     rawMatrixData: rawMatrixData,
   );
+
   return output;
 }
 
-/// {@template ImageContainer}
-///
-/// Lightweight wrapper widget that pairs an [ui.Image], [image], along with the
-/// data explaining whether this image is of a leap year, [leapYear], and also
-/// along with the raw data points, [rawMatrixData].
-///
-/// [image] will get used by the [HeatMapPainter].  [rawMatrixData] will get
-/// passed to [ChartWidget] and used to fill out the hover text.
-///
-/// {@endtemplate}
 class ChartImageContainer {
-  /// {@macro ImageContainer}
-  ChartImageContainer({
-    required this.image,
-    required this.leapYear,
-    required this.rawMatrixData,
-  });
+  ChartImageContainer({required this.image, required this.rawMatrixData});
 
   final ui.Image image;
-  final bool leapYear;
   final List<List<double>> rawMatrixData;
 }
 
@@ -2979,7 +2940,7 @@ extension PathDrawingSugar on Canvas {
 }
 
 extension type const SolarXFormedPosAndData._(
-  ({Offset screenPos, OrbSolValues data}) _value,
+  ({Offset screenPos, OrbSolValues data}) _value
 ) {
   const SolarXFormedPosAndData({
     required Offset screenPos,

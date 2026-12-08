@@ -1,4 +1,5 @@
 {
   "name": "Flutter Dev Container",
-  "image": "ghcr.io/cirruslabs/flutter:stable"
+  "image": "ghcr.io/cirruslabs/flutter:stable",
+  "postCreateCommand": "flutter upgrade && flutter pub get"
 }

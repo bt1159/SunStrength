@@ -52,11 +52,13 @@ class _FutureBuilderColorScaleState extends State<FutureBuilderColorScale> {
         );
       },
     );
-    final (:image, :rawMatrixData) = await generateColorImage(
+    final ChartImageContainer chartImageContainer = await generateChartImage(
       orbitAndSolarValuesList: orbitAndSolarValuesList,
       pixelWidth: horWidth,
       colormap: widget.colormap,
     );
+    final ui.Image image = chartImageContainer.image;
+    final List<List<double>> rawMatrixData = chartImageContainer.rawMatrixData;
     return image;
   }
 
