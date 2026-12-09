@@ -9,9 +9,17 @@ import '../models/chart_notifiers.dart';
 import '../models/helpers.dart';
 import 'globe_widget.dart';
 
-/// This widget contains the entire window that contains the azimuth chart.  It also therefore
-/// constains the title, the buttons, etc.
+/// {@template AzimuthChartWindow}
+/// 
+/// This widget is the entire right side of the chart screen and defined in
+/// [ScrollableChartPageContent]
+/// 
+/// It contains the entire window that contains the azimuth chart.  It
+/// also therefore constains the title, the buttons, etc.
+/// 
+/// {@endtemplate}
 class AzimuthChartWindow extends StatelessWidget {
+ /// {@macro AzimuthChartWindow}
   const AzimuthChartWindow({super.key});
 
   @override
@@ -39,11 +47,12 @@ class AzimuthChartWindow extends StatelessWidget {
                     C<DayDataNot>(
                       builder: (context, dayDataNot, _) {
                         return Text(
-                          DateFormat('d MMM yyyy').format(dayDataNot.value.first.tzDateTime),
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontStyle: FontStyle.italic),
+                          DateFormat('d MMM yyyy')
+                              .format(dayDataNot.value.first.tzDateTime),
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontStyle: FontStyle.italic),
                         );
                       },
-                      
                     ),
                   ],
                 ),
@@ -60,9 +69,11 @@ class AzimuthChartWindow extends StatelessWidget {
                               : () {
                                   azChartSizeNotifier.value = AzChartSize.small;
 
-                                  print(
-                                    'changing C<AzChartSizeNotifier>, value: ${azChartSizeNotifier.value.name}',
-                                  );
+                                  if (kDebugMode) {
+                                    print(
+                                      'changing C<AzChartSizeNotifier>, value: ${azChartSizeNotifier.value.name}',
+                                    );
+                                  }
                                 },
                           child: Text('S'),
                         ),
@@ -73,9 +84,11 @@ class AzimuthChartWindow extends StatelessWidget {
                               : () {
                                   azChartSizeNotifier.value =
                                       AzChartSize.medium;
-                                  print(
-                                    'changing C<AzChartSizeNotifier>, value: ${azChartSizeNotifier.value.name}',
-                                  );
+                                  if (kDebugMode) {
+                                    print(
+                                      'changing C<AzChartSizeNotifier>, value: ${azChartSizeNotifier.value.name}',
+                                    );
+                                  }
                                 },
                           child: Text('M'),
                         ),
@@ -85,9 +98,11 @@ class AzimuthChartWindow extends StatelessWidget {
                               ? null
                               : () {
                                   azChartSizeNotifier.value = AzChartSize.large;
-                                  print(
-                                    'changing C<AzChartSizeNotifier>, value: ${azChartSizeNotifier.value.name}',
-                                  );
+                                  if (kDebugMode) {
+                                    print(
+                                      'changing C<AzChartSizeNotifier>, value: ${azChartSizeNotifier.value.name}',
+                                    );
+                                  }
                                 },
                           child: Text('L'),
                         ),

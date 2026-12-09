@@ -220,6 +220,65 @@ class _GlobeVizHolderState extends State<GlobeVizHolder> {
     if (_tooltipNotifier.value != null) _tooltipNotifier.value = null;
   }
 
+  void _gestureDetectorOnPanStart(DragStartDetails details) {
+    print('running onPanStart');
+    _hideTooltip();
+    _dragStartPoint = details.localPosition;
+    _startOrientation = __canvasOrientation.clone();
+  }
+
+  void _gestureDetectorOnPanUpdate(DragUpdateDetails details) {
+    if (_dragStartPoint == null || vecStart == null) {
+      return;
+    }
+
+    final Offset currentPoint = details.localPosition;
+    final v.Vector3 vecCurrent = _projectToSphere(currentPoint, _canvasSize!);
+
+    // Calculate rotation directly from the start point to
+    // the current point
+    final v.Quaternion deltaRotation = v.Quaternion.fromTwoVectors(
+      vecStart!,
+      vecCurrent,
+    );
+
+    __canvasOrientation = (deltaRotation * _startOrientation).normalized();
+  }
+
+  void _gestureDetectorOnPanEnd({
+    required List<OrbSolValues> visibleSunOnlyData,
+    required double globeR0,
+    required Offset centerOffset,
+  }) {
+    _dragStartPoint = null;
+    if (_lastCursorPos != null) {
+      _evaluateHoverAt(
+        _lastCursorPos!,
+        visibleSunOnlyData,
+        globeR0,
+        centerOffset,
+      );
+    }
+  }
+
+  void _gestureDetectorOnPanCancel() => _dragStartPoint = null;
+
+  List<OrbSolValues> calculateVisibleSunOnlyData(
+    List<OrbSolValues> dayDataNotifierValue,
+  ) {
+    final int firstDaylightIndex = dayDataNotifierValue.indexWhere(
+      (element) => element.solarElevationAngle > 0.0001,
+    );
+    final int lastDaylightIndex = dayDataNotifierValue.lastIndexWhere(
+      (element) => element.solarElevationAngle > 0.0001,
+    );
+    final List<OrbSolValues> visibleSunOnlyData = dayDataNotifierValue.sublist(
+      max(firstDaylightIndex - 1, 0),
+      min(lastDaylightIndex + 2, dayDataNotifierValue.length),
+    );
+    return visibleSunOnlyData;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -241,49 +300,12 @@ class _GlobeVizHolderState extends State<GlobeVizHolder> {
       builder: (context, colorScheme, child) {
         return Consumer<DayDataNot>(
           builder: (context, dayDataNotifier, _) {
-            final List<double> strengths = dayDataNotifier.value
-                .map((e) => e.solarStrengthsLocalRelativeToGlobalMax)
-                .toList();
-            final List<tz.TZDateTime> datetimes = dayDataNotifier.value
-                .map((e) => e.tzDateTime)
-                .toList();
-            final List<double> elevations = dayDataNotifier.value
-                .map((e) => e.solarElevationAngle)
-                .toList();
-            final List<double> azimuths = dayDataNotifier.value
-                .map((e) => e.solarAzimuthAngle)
-                .toList();
-            print('inside _GlobalVizHolderState');
-            print('number of points: ${dayDataNotifier.value.length}');
-            print('strengths: $strengths');
-            print('datetimes: $datetimes');
-            print('elevations: $elevations');
-            print('azimuths: $azimuths');
-            final int firstDaylightIndex = dayDataNotifier.value.indexWhere(
-              (element) => element.solarElevationAngle > 0.0001,
-            );
-            final int lastDaylightIndex = dayDataNotifier.value.lastIndexWhere(
-              (element) => element.solarElevationAngle > 0.0001,
-            );
-            final List<OrbSolValues> visibleSunOnlyData = dayDataNotifier.value
-                .sublist(
-                  max(firstDaylightIndex - 1, 0),
-                  min(lastDaylightIndex + 2, dayDataNotifier.value.length),
-                );
-            print(
-              'visibleSunOnlyData uses firstDaylightIndex - 1: ${firstDaylightIndex - 1} and lastDaylightIndex + 1: ${lastDaylightIndex + 1}',
-            );
-            print('visibleSunOnlyData.length: ${visibleSunOnlyData.length}');
+            final List<OrbSolValues> visibleSunOnlyData =
+                calculateVisibleSunOnlyData(dayDataNotifier.value);
             return Consumer<AzChartSizeNotifier>(
               builder: (context, azChartSizeNotifier, _) {
-                print(
-                  'running builder under C<AzChartSizeNotifier>, value: ${azChartSizeNotifier.value.name}',
-                );
                 return LayoutBuilder(
                   builder: (context, constraints) {
-                    print(
-                      'running LayoutBuilder in _GlobeVizHolderState that should change the size of the widget',
-                    );
                     final double targetWidth;
                     switch (azChartSizeNotifier.value) {
                       case AzChartSize.small:
@@ -310,9 +332,6 @@ class _GlobeVizHolderState extends State<GlobeVizHolder> {
                     final Offset centerOffset = Offset(globeR0, globeR0);
                     _canvasSize = squareSize;
 
-                    print(
-                      'running builder under C<AzChartSizeNotifier>, targetWidth: $targetWidth',
-                    );
                     return MouseRegion(
                       onHover: (event) => _evaluateHoverAt(
                         event.localPosition,
@@ -323,197 +342,37 @@ class _GlobeVizHolderState extends State<GlobeVizHolder> {
                       onExit: (_) => _hideTooltip(),
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: () => print('triggered onTap'),
-                        onPanStart: (details) {
-                          print('running onPanStart');
-                          _hideTooltip();
-                          _dragStartPoint = details.localPosition;
-                          _startOrientation = __canvasOrientation.clone();
-                        },
-                        onPanUpdate: (details) {
-                          print('running onPanUpdate');
-                          if (_dragStartPoint == null || vecStart == null) {
-                            return;
-                          }
-
-                          final Offset currentPoint = details.localPosition;
-                          final v.Vector3 vecCurrent = _projectToSphere(
-                            currentPoint,
-                            _canvasSize!,
-                          );
-
-                          // Calculate rotation directly from the start point to
-                          // the current point
-                          final v.Quaternion deltaRotation = v
-                              .Quaternion.fromTwoVectors(vecStart!, vecCurrent);
-
-                          print(
-                            'inside onPanUpdate.  About to set a new value for __canvasOrientation.  Current value: $__canvasOrientation',
-                          );
-                          // Pre-multiply to rotate relative to the
-                          // camera/screen space
-                          __canvasOrientation =
-                              (deltaRotation * _startOrientation).normalized();
-                          // __canvasOrientation = (_startOrientation *
-                          // deltaRotation) .normalized();
-
-                          print(
-                            'inside onPanUpdate.  New value: $__canvasOrientation',
-                          );
-                        },
-                        onPanEnd: (_) {
-                          _dragStartPoint = null;
-                          if (_lastCursorPos != null) {
-                            _evaluateHoverAt(
-                              _lastCursorPos!,
-                              visibleSunOnlyData,
-                              globeR0,
-                              centerOffset,
-                            );
-                          }
-                        },
-                        onPanCancel: () {
-                          _dragStartPoint = null;
-                        },
+                        onPanStart: _gestureDetectorOnPanStart,
+                        onPanUpdate: _gestureDetectorOnPanUpdate,
+                        onPanEnd: (_) => _gestureDetectorOnPanEnd(
+                          visibleSunOnlyData: visibleSunOnlyData,
+                          globeR0: globeR0,
+                          centerOffset: centerOffset,
+                        ),
+                        onPanCancel: _gestureDetectorOnPanCancel,
                         child: SizedBox(
                           width: targetWidth,
                           height: targetWidth,
-                          child: Builder(
-                            builder: (context) {
-                              print(
-                                'running builderXYZ wand targetWidth: $targetWidth',
-                              );
-                              return RepaintBoundary(
-                                child: Builder(
-                                  builder: (context) {
-                                    print(
-                                      'running builderABC wand targetWidth: $targetWidth',
-                                    );
-                                    return Stack(
-                                      clipBehavior: Clip.hardEdge,
-                                      children: [
-                                        CustomPaint(
-                                          size: Size.infinite,
-                                          painter: GlobePainter(
-                                            inputData: visibleSunOnlyData,
-                                            colormap: colorScheme?.$2,
-                                            canvasRot: __canvasOrientation,
-                                            appBackgroundColor: Theme.of(
-                                              context,
-                                            ).colorScheme.surface,
-                                          ),
-                                        ),
-                                        Positioned.fill(
-                                          child: ValueListenableBuilder<TooltipInfo?>(
-                                            valueListenable: _tooltipNotifier,
-                                            builder: (context, tooltipInfo, child) {
-                                              if (tooltipInfo != null) {
-                                                return CustomSingleChildLayout(
-                                                  delegate:
-                                                      MouseFollowingTooltipDelegate(
-                                                        hoverBoxPosition:
-                                                            tooltipInfo
-                                                                .hoverBoxPosition,
-                                                      ),
-                                                  child: IgnorePointer(
-                                                    // Prevents the tooltip box
-                                                    // from stealing mouse focus
-                                                    child: Container(
-                                                      padding:
-                                                          const EdgeInsets.all(8),
-                                                      decoration: BoxDecoration(
-                                                        color: Colors.black
-                                                            .withValues(
-                                                              alpha: 0.65,
-                                                            ),
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                              4,
-                                                            ),
-                                                      ),
-                                                      child: Selector<SavedAppSettingsNot, bool>(
-                                                        selector:
-                                                            (
-                                                              _,
-                                                              savedSettingsNotifier,
-                                                            ) =>
-                                                                savedSettingsNotifier
-                                                                    .value
-                                                                    ?.twelveHour ??
-                                                                true,
-                                                        builder: (_, twelveHour, _) => Stack(
-                                                          alignment:
-                                                              Alignment.topRight,
-                                                          children: [
-                                                            // The point of this
-                                                            // first Text widget
-                                                            // is to have a widget
-                                                            // the max size of the
-                                                            // actual Text widget.
-                                                            // This forces the
-                                                            // parent to always be
-                                                            // this max size.
-                                                            // That way, when the
-                                                            // input text changes
-                                                            // and the width of
-                                                            // the lower Text
-                                                            // changes, the black
-                                                            // box doesn't change.
-                                                            // This is most
-                                                            // important since the
-                                                            // width determines
-                                                            // the position when
-                                                            // the cursor gets
-                                                            // close to the ends.
-                                                            // Without this, when
-                                                            // in a certain place,
-                                                            // the user could see
-                                                            // the tooltip jump
-                                                            // side to side
-                                                            // repeatedly with
-                                                            // small mouse
-                                                            // movements.
-                                                            Text(
-                                                              twelveHour
-                                                                  ? '88 888 8888 88:88 88 XXX\nStrength: 100%'
-                                                                  : '88 888 8888 88:88 XXX\nStrength: 100%',
-                                                              style: const TextStyle(
-                                                                color: Colors
-                                                                    .transparent,
-                                                                fontSize: 12,
-                                                              ),
-                                                            ),
-                                                            Text(
-                                                              twelveHour
-                                                                  ? tooltipInfo
-                                                                        .tooltipText12
-                                                                  : tooltipInfo
-                                                                        .tooltipText24,
-                                                              style:
-                                                                  const TextStyle(
-                                                                    color: Colors
-                                                                        .white,
-                                                                    fontSize: 12,
-                                                                  ),
-                                                            ),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                );
-                                              } else {
-                                                return const SizedBox.shrink();
-                                              }
-                                            },
-                                          ),
-                                        ),
-                                      ],
-                                    );
-                                  },
+                          child: RepaintBoundary(
+                            child: Stack(
+                              clipBehavior: Clip.hardEdge,
+                              children: [
+                                CustomPaint(
+                                  size: Size.infinite,
+                                  painter: GlobePainter(
+                                    inputData: visibleSunOnlyData,
+                                    colormap: colorScheme?.$2,
+                                    canvasRot: __canvasOrientation,
+                                    appBackgroundColor: Theme.of(context)
+                                        .colorScheme
+                                        .surface,
+                                  ),
                                 ),
-                              );
-                            },
+                                GlobeVizToolTip(
+                                  tooltipNotifier: _tooltipNotifier,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -525,6 +384,98 @@ class _GlobeVizHolderState extends State<GlobeVizHolder> {
           },
         );
       },
+    );
+  }
+}
+
+class GlobeVizToolTip extends StatelessWidget {
+  const new({super.key, required this._tooltipNotifier});
+
+  final ValueNotifier<TooltipInfo?> _tooltipNotifier;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fill(
+      child: ValueListenableBuilder<TooltipInfo?>(
+        valueListenable: _tooltipNotifier,
+        builder: (context, tooltipInfo, child) {
+          if (tooltipInfo != null) {
+            return CustomSingleChildLayout(
+              delegate: MouseFollowingTooltipDelegate(
+                hoverBoxPosition: tooltipInfo.hoverBoxPosition,
+              ),
+              child: IgnorePointer(
+                // Prevents the tooltip box
+                // from stealing mouse focus
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.65),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Selector<SavedAppSettingsNot, bool>(
+                    selector: (_, savedSettingsNotifier) =>
+                        savedSettingsNotifier.value?.twelveHour ?? true,
+                    builder: (_, twelveHour, _) => Stack(
+                      alignment: Alignment.topRight,
+                      children: [
+                        // The point of this
+                        // first Text widget
+                        // is to have a widget
+                        // the max size of the
+                        // actual Text widget.
+                        // This forces the
+                        // parent to always be
+                        // this max size.
+                        // That way, when the
+                        // input text changes
+                        // and the width of
+                        // the lower Text
+                        // changes, the black
+                        // box doesn't change.
+                        // This is most
+                        // important since the
+                        // width determines
+                        // the position when
+                        // the cursor gets
+                        // close to the ends.
+                        // Without this, when
+                        // in a certain place,
+                        // the user could see
+                        // the tooltip jump
+                        // side to side
+                        // repeatedly with
+                        // small mouse
+                        // movements.
+                        Text(
+                          twelveHour
+                              ? '88 888 8888 88:88 88 XXX\nStrength: 100%'
+                              : '88 888 8888 88:88 XXX\nStrength: 100%',
+                          style: const TextStyle(
+                            color: Colors.transparent,
+                            fontSize: 12,
+                          ),
+                        ),
+                        Text(
+                          twelveHour
+                              ? tooltipInfo.tooltipText12
+                              : tooltipInfo.tooltipText24,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          } else {
+            return const SizedBox.shrink();
+          }
+        },
+      ),
     );
   }
 }
