@@ -212,8 +212,8 @@ class NamedLatLng implements LatLng {
 
 /// {@template ChartSettings}
 ///
-/// A container for the inputs driving the
-/// visualization(s) currently being displayed.
+/// A container for the inputs driving the visualization(s) currently being
+/// displayed.
 ///
 /// When first loading the app, these are updated from the user's saved
 /// defaults.  After that, the user can change these at will, completely
@@ -363,7 +363,8 @@ class AppSettings {
 }
 
 /// [Future] function that converts the raw data in OrbSolValues into an actual
-/// [ui.Image] and packages that along with a structured list of the actual sun strength data.  Sometimes, this [ui.Image] is later wrapped inside of a
+/// [ui.Image] and packages that along with a structured list of the actual sun
+/// strength data.  Sometimes, this [ui.Image] is later wrapped inside of a
 /// [ChartImageContainer] in the [generateColorImageInContainer] method.
 ///
 /// The main work of this function is to receive the long, one-dimensional list
@@ -839,18 +840,15 @@ class _YearPickerTileState extends State<YearPickerTile> {
   }
 }
 
-// @JS('Object')
-// extension type JSObjectClass._(JSObject _) implements JSObject {
-//   external static JSArray<JSString> keys(JSObject object);
-// }
+// @JS('Object') extension type JSObjectClass._(JSObject _) implements JSObject
+// { external static JSArray<JSString> keys(JSObject object); }
 
-// List<String> inspectObject(JSObject someJsObject) {
-//   // Get the keys as a JavaScript Array of JS Strings
-//   final JSArray<JSString> jsKeys = JSObjectClass.keys(someJsObject);
+// List<String> inspectObject(JSObject someJsObject) { // Get the keys as a
+//   JavaScript Array of JS Strings final JSArray<JSString> jsKeys =
+//   JSObjectClass.keys(someJsObject);
 
 //   // Convert it cleanly to a standard Dart List<String> to view or loop over
-//   final List<String> dartKeys = jsKeys.toDart
-//       .map((jsStr) => jsStr.toDart)
+//   final List<String> dartKeys = jsKeys.toDart .map((jsStr) => jsStr.toDart)
 //       .toList();
 
 //   // Now you can safely use it like a regular list:
@@ -865,6 +863,34 @@ typedef CNPP<T, R extends ChangeNotifier?> = ChangeNotifierProxyProvider<T, R>;
 typedef CNPP2<T, T2, R extends ChangeNotifier?> =
     ChangeNotifierProxyProvider2<T, T2, R>;
 
+/// Simple wrapper class for a pair of [elevation] angle and [azimuth] angle,
+/// both in radians.  These are used to define a point in the sky above Earth.
+/// Specifically, in this app, these are used to define the direction of the sun
+/// (i.e., the sun's light) from a specific point on Earth's surface.
+/// 
+/// Properties:
+/// * [elevation]- angle, in radians, above the horizon.  This angle is measure
+///   directly in the plane created by the observer, the thing in the sky, and
+///   the center of the Earth.  In other words, elevation angle assumes you are
+///   facing the thing directly.  It is therefore measured between 0 and pi/2.
+///   Technically, an object could have a value between -pi/2 and 0 if it was
+///   below the horizon.  If the math results in a value outside of -pi/2 to
+///   pi/2, that value should be wrapped such that 3pi/4 becomes pi/4.  In
+///   practice, this means that an elevation angle of 135 degrees really just
+///   means an elevation angle of 45 degrees.  It probably also means that you
+///   will need to flip your azimuth 180 degrees, but we will handle that
+///   seperately if it happens.  Since we treat elevation and azimuth
+///   independently, an elevation of 135 degrees should just be converted to 45
+///   degrees with no other action required.
+/// * [azimuth]- angle, in radians, from North that describes the direction of
+///   the thing in the sky.  This is independent of elvation.  So, if a thing is
+///   up in the sky, the azimuth is technically measuring the compass direction
+///   to the item's projected location on Earth surface, if that location was
+///   projected from its apparent location on the celestial sphere down
+///   perpindicularly to Earth's surface.  Since azimuth is based on compass
+///   directions, with North being 0 degrees, azimuth values should be between 0
+///   and 2pi with values outside of that reduced according to typical circluar
+///   angle mapping (i.e., 9pi/4 becomes pi/4 and -3pi/2 becomes pi/2).
 class CelestialAngles {
   const CelestialAngles({required this.elevation, required this.azimuth});
 
@@ -872,13 +898,10 @@ class CelestialAngles {
   final double azimuth;
 
   @override
-  bool operator ==(Object other) {
-    if (other is CelestialAngles) {
-      return other.elevation == elevation && other.azimuth == azimuth;
-    } else {
-      return false;
-    }
-  }
+  bool operator ==(Object other) =>
+      other is CelestialAngles &&
+      other.azimuth == azimuth &&
+      other.elevation == elevation;
 
   @override
   int get hashCode => Object.hash(elevation, azimuth);
@@ -965,38 +988,99 @@ class GreatCircleTransformedData {
   final Vector3 normalVectorTransformed;
 }
 
-extension PathDrawingSugar on Canvas {
-  void drawPathFromRecord(SolarPathAndPaint input) {
-    drawPath(input.path, input.paint);
-  }
-}
-
-extension type const SolarXFormedPosAndData._(
+/// {@template SolarTransformedPosAndData}
+///
+/// Single data point in a solar path that encodes its orbital/solar values as
+/// well as the data points 2D position on the screen.
+///
+/// This is an extension type, which is a lightweight faux-class, and is
+/// intended to enforce some safety and clarity around the coupling of data that
+/// define a single point in a solar path.  The information encoded is screen
+/// position, [screenPos], and the orbital and solar values, [data].
+///
+/// {@endtemplate}
+extension type const SolarTransformedPosAndData._(
   ({Offset screenPos, OrbSolValues data}) _value,
 ) {
-  const SolarXFormedPosAndData({
+  /// {@macro SolarTransformedPosAndData}
+  const SolarTransformedPosAndData({
     required Offset screenPos,
     required OrbSolValues data,
   }) : _value = (screenPos: screenPos, data: data);
 
+  /// 2D location to display this solar path point on the screen.  This location
+  /// has already been fully transformed.
   Offset get screenPos => _value.screenPos;
+
+  /// Full set of orbital and solar data for this datapoint.  This is included
+  /// primarily for the strength to define the color.
   OrbSolValues get data => _value.data;
 }
 
+/// {@template SolarPathAndPaint}
+///
+/// Single [Path], which spans between two adjacant datapoints in a solar path,
+/// and the [Paint] that should be used for it.
+///
+/// This is an extension type, which is a lightweight faux-class, and is
+/// intended to enforce some safety and clarity around the coupling of [Path]
+/// and [Paint] objects for one of many that make up the full solar path in a
+/// chart.
+///
+/// {@endtemplate}
 extension type const SolarPathAndPaint._(({Path path, Paint paint}) _value) {
+  /// {@macro SolarPathAndPaint}
   const SolarPathAndPaint({required Path path, required Paint paint})
     : _value = (path: path, paint: paint);
 
   Path get path => _value.path;
   Paint get paint => _value.paint;
+
+  void drawPathFromRecord(Canvas canvas) {
+    canvas.drawPath(path, paint);
+  }
 }
 
+/// {@template MouseFollowingTooltipDelegate}
+///
+/// This delegate handles the laying out of the tool tips inside of a blank
+/// Positioned.fill widget that fully overlays a chart.
+///
+/// ### Why a delegate?
+/// A delegate structure is required because the position of the tooltip needs
+/// to depend on its size.  Specifically, there is a default position relative
+/// to the user's mouse location.  But, if that location and the current size of
+/// the tooltip would cause it to overflow the chart to the right or bottom, its
+/// position is adjusted accordingly.  Off-the-shelf widgets cannot make
+/// positioning decisions based on a child's size.  If the tooltip had a
+/// hardcoded size, this positioning logic could be encoded using standard
+/// widgets.  If, on the other hand, the size was flexible but the position was
+/// based purely on the mouse location (not at all on the tooltip's size),
+/// standard widgets could be used.  Doing both, however, requires a delegate
+/// set up.
+///
+/// ### Delegate process and method order
+/// 1. Delegate's [getSize] is called to get the size with incoming constraints
+///    and immediately assigns output as its own size.
+/// 1. Delegate's [getConstraintsForChild] is called to convert incoming
+///    constraints into the constraints that will passed to the child.
+/// 1. Child is laid out using the constraints determined in the previous step
+///    and using parentUsesSize: true.
+/// 1. Delegate's [getPositionForChild] is called with the delegates size
+///    determined at the start of this process and the child's size determined
+///    in the previous step. That position is then stored in the child's parent
+///    data by the render object.
+///
+/// {@endtemplate}
 class MouseFollowingTooltipDelegate extends SingleChildLayoutDelegate {
   final Offset hoverBoxPosition;
   static const Offset toolTipFormattingOffset = Offset(0, 40);
 
+  /// {@macro MouseFollowingTooltipDelegate}
   MouseFollowingTooltipDelegate({required this.hoverBoxPosition});
 
+  /// Method that determines the [BoxConstraints] to pass to the child during
+  /// layout given this delegate's incoming [constraints]
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
     // Converts tight constraints (forced size) into loose constraints (0 to max
@@ -1005,6 +1089,10 @@ class MouseFollowingTooltipDelegate extends SingleChildLayoutDelegate {
     return constraints.loosen();
   }
 
+  /// Method that determines the child's position given this delegate's
+  /// associated widget's [size] and that child's size [childSize].  This
+  /// position will be saved to the child's parent data by this delgate's
+  /// associated render object.
   @override
   Offset getPositionForChild(Size size, Size childSize) {
     // Start with the ideal position next to the cursor
@@ -1025,20 +1113,24 @@ class MouseFollowingTooltipDelegate extends SingleChildLayoutDelegate {
       x = 0;
     }
 
-    toolTipFormattingOffset.dy;
     // Clamp to the bottom edge
     if (y + childSize.height > size.height) {
       y = hoverBoxPosition.dy - toolTipFormattingOffset.dy - childSize.height;
     }
 
-    print('inside getPositionForChild, x: $x, y: $y');
+    if (kDebugMode) {
+      print('inside getPositionForChild, x: $x, y: $y');
+      print(
+        'inside getPositionForChild, size.width: ${size.width}, size.height: ${size.height}',
+      );
+    }
 
-    print(
-      'inside getPositionForChild, size.width: ${size.width}, size.height: ${size.height}',
-    );
     return Offset(x, y);
   }
 
+  /// Method that determines whether the inputs or configuration stored in this
+  /// delegate itself change in a way that necessitates a new layout.  If the
+  /// child is rebuilt, that will trigger a relayout on its own.
   @override
   bool shouldRelayout(MouseFollowingTooltipDelegate oldDelegate) {
     // Only recalculate layout if the mouse has actually moved
@@ -1046,6 +1138,11 @@ class MouseFollowingTooltipDelegate extends SingleChildLayoutDelegate {
   }
 }
 
+/// Enhanced enum that cleans references to specific axes and their associated
+/// [Vector3].
+///
+/// [normalVector] has to be a getter instead of hard-coded in each constructor
+/// since [Vector3] has no const constructor
 enum CoordinateAxis(
   final double xValue,
   final double yValue,
