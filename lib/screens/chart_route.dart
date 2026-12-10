@@ -9,11 +9,16 @@ import '../models/orbit_calcs.dart';
 import '../widgets/azimuth_widget.dart';
 import '../widgets/yearly_chart_window.dart';
 
-/// {@template ChartHomePage}/// Widget called from the main screen that
-/// contains the full chart route/page.
+/// {@template ChartHomePage}
 ///
-/// Its only actual function is to expose the [Consumer] of the
-/// [ChartSettingsNot] to widgets below.
+/// Route that contains the full chart route/page.
+///
+/// Its only actual function is to set up the [Scaffold] and expose three change
+/// notifiers: [KValueNot], [YearDataNot], and [DayDataNot].
+///
+/// All content on this page is shown in a [Column]. The top-most child is
+/// intended to stay pinned to the top the whole time.  The lower child is a
+/// vertically scrollable.
 ///
 /// {@endtemplate}
 class ChartPageRoute extends StatelessWidget {
@@ -102,7 +107,14 @@ class ChartPageRoute extends StatelessWidget {
   }
 }
 
+/// {@template PinnedChartHeading}
+///
+/// Top-most widget inside the [Column] of [ChartPageRoute] that stays pinned at
+/// the top and shows a few titles/information contextualizing the chart.
+///
+/// {@endtemplate}
 class PinnedChartPageHeading extends StatelessWidget {
+  /// {@macro PinnedChartHeading}
   const PinnedChartPageHeading({super.key});
 
   @override
@@ -127,7 +139,19 @@ class PinnedChartPageHeading extends StatelessWidget {
   }
 }
 
+/// {@template ScrollableChartPageContent}
+///
+/// Verically scrolling widget that contains this routes main content in the
+/// form of a [RowToColumnRenderWidget] with two children, [YearlyChartWindow]
+/// and [AzimuthChartWindow], each wrapped in a [FlexibleSometimesWidget].
+///
+/// All of the inner workings of those two panes should be hanlded inside those
+/// widgets, not here.  This widget just creates a vertically scrollable pane
+/// that is split in two (as a Row if there is enough space otherwise a column).
+///
+/// {@endtemplate}
 class ScrollableChartPageContent extends StatelessWidget {
+  /// {@macro ScrollableChartPageContent}
   const ScrollableChartPageContent({super.key});
 
   @override
@@ -144,13 +168,11 @@ class ScrollableChartPageContent extends StatelessWidget {
             FlexibleSometimesWidget.minMax(
               rowColumnCutoffWidth: 400,
               maxWidthRow: 600,
-              // fitV: FlexFit.loose,
               child: const YearlyChartWindow(),
             ),
             FlexibleSometimesWidget.minMax(
               rowColumnCutoffWidth: 400,
               maxWidthRow: 600,
-              // fitV: FlexFit.loose,
               child: const AzimuthChartWindow(),
             ),
           ],
@@ -160,7 +182,13 @@ class ScrollableChartPageContent extends StatelessWidget {
   }
 }
 
+/// {@template ChartAppBar}
+///
+/// [Scaffold.appBar] for this route extracted for code readability.
+///
+/// {@endtemplate}
 class ChartAppBar extends StatelessWidget implements PreferredSizeWidget {
+  /// {@macro ChartAppBar}
   const ChartAppBar({super.key});
 
   @override
@@ -177,13 +205,11 @@ class ChartAppBar extends StatelessWidget implements PreferredSizeWidget {
               content: SingleChildScrollView(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: 600),
-                  child: Column(
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Heatmap chart',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      Text(
+                      _SectionHeading('Heatmap chart', spaceBefore: false),
+                      _BodyParagraph(
                         'This chart shows the strength of the sun at every moment throughout '
                         'an entire year.  As you look across the chart from left to right, you '
                         'go from one day to the next, so the far left is January 1st.  As you go '
@@ -196,14 +222,9 @@ class ChartAppBar extends StatelessWidget implements PreferredSizeWidget {
                         'is straight up in the sky at the equator.\n\n'
                         'You may be suprised by how many places on Earth routinely get over 90% '
                         'of that max strength, but it\'s true!',
-                        style: Theme.of(context).textTheme.bodyMedium,
                       ),
-                      SizedBox(height: 10),
-                      Text(
-                        'Visible light vs. UV bands',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      Text(
+                      _SectionHeading('Visible light vs. UV bands'),
+                      _BodyParagraph(
                         'There are three buttons that let you select why kind of sunlight the chart '
                         'is considering.  If you click "Visible light", you are essentially looking '
                         'at how much visible light your location is reciving. This is pretty much like '
@@ -220,21 +241,15 @@ class ChartAppBar extends StatelessWidget implements PreferredSizeWidget {
                         'So, what should you click?  Usually, looking at UV-A is the best bet if you are '
                         'trying to protect your skin.  That said, it is sometimes helpful to check out '
                         'UV-B to see the times you should definitely be the most careful.',
-                        style: Theme.of(context).textTheme.bodyMedium,
                       ),
-                      SizedBox(height: 10),
-                      Text(
-                        'Direction of the sun, the bottom chart',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      Text(
+                      _SectionHeading('Visible light vs. UV bands'),
+                      _BodyParagraph(
                         'The bottom chart primarily shows where the sun will be at any point '
                         'during one specific day.  The circular chart works like a compass, so if '
                         'it shows the sun at the far left edge at a certain time, that means the '
                         'sun will be due East in the sky when it rises.  As the sun gets higher in '
                         'the sky, it moves toward the center.  Basically, it\'s a bit like looking '
                         'down from a bird\'s eye view.',
-                        style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ],
                   ),
@@ -256,4 +271,37 @@ class ChartAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+}
+
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading(this.text, {this.spaceBefore = true});
+
+  final String text;
+  final bool spaceBefore;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: spaceBefore
+          ? const EdgeInsets.only(top: 16, bottom: 6)
+          : const EdgeInsets.only(bottom: 6),
+      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+    );
+  }
+}
+
+class _BodyParagraph extends StatelessWidget {
+  const _BodyParagraph(this.text, {this.spaceAfter = false});
+
+  final String text;
+  final bool spaceAfter;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: spaceAfter ? const EdgeInsets.only(bottom: 12) : EdgeInsets.zero,
+      child: Text(text),
+      // child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
+    );
+  }
 }
