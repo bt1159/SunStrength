@@ -19,8 +19,7 @@ import 'helpers.dart' as h show kDebugMode;
 class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
   /// {@macro ChartSettingsNot}
   ///
-  ///
-  /// Reference from [ChartSettings]:
+  /// See also [ChartSettings].
   ///
   /// {@macro ChartSettings}
   ChartSettingsNot() : super(null) {
@@ -63,6 +62,12 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
   /// Method that updates the current chart settings when the saved settings are
   /// first loaded.  Any time that the saved settings are updated after the
   /// initial load gets ignored by this method.
+  /// 
+  /// Since location is the most critical part of the chart settings,
+  /// [ChartSettings] cannot be created with a null value, and unlike
+  /// [ChartSettings.year], no default can be used if a user doesn't select one.
+  /// That means that, if the saved settings are loaded and there is no
+  /// location, no other logic is checked and [value] is set to null.
   ///
   /// Note: If the location or year from the initial saved defaults load are
   /// different from the values that have already been saved here (somehow very
@@ -77,7 +82,7 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
   void updateWithInitialSaved({NamedLatLng? newLocation, int? newYear}) {
     if (savedChartSettingsLoaded) return;
     if (newLocation == null) {
-      value == null;
+      value = null;
     } else {
       final newTZ = getTZFromLatLng(newLocation);
       newYear ??= tz.TZDateTime.now(tz.UTC).year;
@@ -191,6 +196,13 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
   }
 
   bool _isInitialized = false;
+
+  /// Tracks whether [SharedPreferences] has finished loading and then been
+  /// saved as [value].  When [isInitialized] is false, it means that this
+  /// [SavedAppSettingsNot] has been fully instantiated as an object, and so
+  /// therefore [value] can be referenced without throwing, but [value] does not
+  /// yet actually reflect the user's saved settings since [SharedPreferences]
+  /// has not yet finished loading.
   bool get isInitialized => _isInitialized;
 
   /// Load from localStorage on boot
@@ -201,8 +213,8 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
     }
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
-      _isInitialized = true;
       value = AppSettings.fromSaved(prefs);
+      _isInitialized = true;
       print(
         'In SavedSettingsNotifier._loadSettingsFromStorage, just set value to new value, value: $value',
       );
