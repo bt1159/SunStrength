@@ -867,7 +867,7 @@ typedef CNPP2<T, T2, R extends ChangeNotifier?> =
 /// both in radians.  These are used to define a point in the sky above Earth.
 /// Specifically, in this app, these are used to define the direction of the sun
 /// (i.e., the sun's light) from a specific point on Earth's surface.
-/// 
+///
 /// Properties:
 /// * [elevation]- angle, in radians, above the horizon.  This angle is measure
 ///   directly in the plane created by the observer, the thing in the sky, and
@@ -912,40 +912,46 @@ class CelestialAngles {
   }
 }
 
+/// {@macro Vector2ToOffset}
 extension Vector2ToOffset on Vector2 {
+  /// {@template Vector2ToOffset}
+  ///
   /// Simple conversion from [Vector2] to [Offset]
+  ///
+  /// {@endtemplate}
   Offset get toOffset => Offset(x, y);
 }
 
+/// {@macro Vector3ToOffset}
 extension Vector3ToOffset on Vector3 {
+  /// {@template Vector3ToOffset}
+  ///
   /// Simple conversion from [Vector3] to [Offset] that ignores [z]
+  ///
+  /// {@endtemplate}
   Offset get toOffset => Offset(x, y);
 }
 
+/// {@macro Vector4ToColor}
 extension Vector4ToColor on Vector4 {
+  /// {@template Vector4ToColor}
+  ///
   /// Simple conversion from [Vector4] to [Color] that maps the following:
   /// * [w] to [Color.a]
   /// * [x] to [Color.r]
   /// * [y] to [Color.g]
   /// * [z] to [Color.b]
+  ///
+  /// {@endtemplate}
   Color get toColor =>
       Color.fromARGB(w.toInt(), x.toInt(), y.toInt(), z.toInt());
 }
 
-/// Simple class that defines the key information for a single data point along
-/// the solar path as it is required by the BirdsEye widgets
-class SolarPathHourlyData {
-  const SolarPathHourlyData({
-    required this.tzDateTime,
-    required this.centerPoint,
-    required this.normalVHat,
-  });
-
-  final tz.TZDateTime tzDateTime;
-  final Offset centerPoint;
-  final Offset normalVHat;
-}
-
+/// Extension that provides two simple methods to make quick HSL-based
+/// conversios to colors.
+/// 
+/// Since [Color] is immutable, these technically create new objects based on
+/// the this one with the changes described.
 extension ColorManipulations on Color {
   /// Method that generates a new color based on this one except with its
   /// saturation reduced by [amount]%.  If the original color only has 50% and

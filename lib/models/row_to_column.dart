@@ -1057,7 +1057,8 @@ class RowToColumnRenderObject extends RenderBox
         // equally split what remains
         for (final MinMaxChildConfigItemFinalized minMaxChildConfigItemFinalized
             in listMinMaxChildConfigItemFinalized) {
-          final RenderBox child = minMaxChildConfigItemFinalized.minMaxChildTableItem.child;
+          final RenderBox child =
+              minMaxChildConfigItemFinalized.minMaxChildTableItem.child;
           if (minMaxChildConfigItemFinalized.couldTakeMore) {
             child.layout(
               BoxConstraints(
@@ -1960,15 +1961,15 @@ class RowToColumnRenderObject extends RenderBox
 }
 
 /// {@template MinMaxChildConfigItem}
-/// 
+///
 /// A utility class used in the process of allocating available width to min/max
 /// children of [RowToColumnRenderObject] when there is enough to lay the object
 /// out as a row but not enough for all min/max children to get their full
 /// widths.  This class defines the necessary parameters for a single child.
-/// 
+///
 /// This class should only ever be instatiated from within
 /// [MinMaxChildConfigList.fromRenderBoxes]
-/// 
+///
 /// {@endtemplate}
 class MinMaxChildConfigItem {
   /// {@macro MinMaxChildConfigItem}
@@ -2003,17 +2004,23 @@ class MinMaxChildConfigItem {
   double get runningTotalWidthsUsed =>
       sumOfSmallerMaxes + qtyAtOrBiggerTimesThisMax;
 
+  /// Shortcut method that creates a string that can be used inside [toString]
+  /// to describe this object's [child]
+  String toStringSunStrength() =>
+      'RenderBox: runtimeType: ${child.runtimeType}, constraints: ${child.constraints}, '
+      'attached: ${child.attached}, Parent data dirty/null: ${child.parentData == null}';
+
   @override
   String toString() =>
-      'MinMaxChildTableRow: maxWidth: $maxDesiredWidth, qtyAtOrBigger: $qtyAtOrBigger, qtyAtOrBiggerTimesThisMax: $qtyAtOrBiggerTimesThisMax, sumOfSmallerMaxes: $sumOfSmallerMaxes, child: ${child.toStringSunStrength()},';
+      'MinMaxChildTableRow: maxWidth: $maxDesiredWidth, qtyAtOrBigger: $qtyAtOrBigger, qtyAtOrBiggerTimesThisMax: $qtyAtOrBiggerTimesThisMax, sumOfSmallerMaxes: $sumOfSmallerMaxes, child: ${toStringSunStrength()},';
 }
 
 /// {@template MinMaxChildConfigList}
-/// 
+///
 /// A utility class that creates the actual list of
 /// [MinMaxChildConfigItem] objects and then performs [allocateWidth] in order
-/// to define the final width that each min/max child should get. 
-/// 
+/// to define the final width that each min/max child should get.
+///
 /// {@endtemplate}
 class MinMaxChildConfigList extends IterableBase<MinMaxChildConfigItem> {
   /// {@macro MinMaxChildConfigList}
@@ -2117,13 +2124,13 @@ class MinMaxChildConfigList extends IterableBase<MinMaxChildConfigItem> {
 }
 
 /// {@template MinMaxChildConfigItemFinalized}
-/// 
+///
 /// Class that wraps [MinMaxChildConfigItem] along with its [finalWidth].
-/// 
+///
 /// The list of these objects is created after
 /// [MinMaxChildConfigList.allocateWidth] has run to determine the actual width
 /// that each child will receive, i.e., its [finalWidth]
-/// 
+///
 /// {@endtemplate}
 class MinMaxChildConfigItemFinalized {
   /// {@macro MinMaxChildConfigItemFinalized}
@@ -2146,11 +2153,4 @@ class MinMaxChildConfigItemFinalized {
       'finalWidth: $finalWidth, '
       'maxedOut: $couldTakeMore, '
       'minMaxChildTableRow: $minMaxChildTableItem';
-}
-
-
-extension RenderBoxToString on RenderBox {
-  String toStringSunStrength() =>
-      'RenderBox: runtimeType: $runtimeType, constraints: $constraints, '
-      'attached: $attached, Parent data dirty/null: ${parentData == null}';
 }

@@ -465,7 +465,10 @@ class BirdsEyePainter extends CustomPainter {
     final Iterable<(int, tz.TZDateTime)> hourMarkerIndeces = tzDateTime.indexed
         .where((element) => element.$2.isOnTheHour);
 
-    // Use that filtered list to gather all data for those points needed to create ribbon breaks and text labels
+    // Use that filtered list to gather all data for those points needed to
+    // create ribbon breaks and text labels
+    // FIX: It looks like this repeats the final center point instead of making
+    // the center point list shorter by one.  That seems weird.
     final Iterable<SolarPathHourlyData> hourMarkerCenterPoints =
         hourMarkerIndeces.map(
           (e) => SolarPathHourlyData(
@@ -484,7 +487,10 @@ class BirdsEyePainter extends CustomPainter {
 
     final List<Rect> labelRects = <Rect>[];
 
-    // Iterate through each "on the hour" point and create ribbon break and text label
+    // Iterate through each "on the hour" point and create ribbon break and text
+    // label
+    // Fix: why is the center point between two "on the hour" data points being
+    // used for the path "breaks"?
     for (final SolarPathHourlyData hourMarkerCenterPoint
         in hourMarkerCenterPoints) {
       // Create end points for break
