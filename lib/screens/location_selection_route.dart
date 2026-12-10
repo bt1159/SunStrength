@@ -15,16 +15,35 @@ import '../models/helpers.dart';
 import '../models/main_notifiers.dart';
 import 'chart_route.dart';
 
+/// {@template LocationSelectionRoute}
+///
+/// Route that contains the full location selection route/page.
+///
+/// Because it has to pass [inInitialLoad] on to [LocationSelectionBody], in
+/// order to do so using const as much as possible, the code makes it look like
+/// this app is choosing between two different types of widget trees to return.
+///
+/// {@endtemplate}
 class LocationSelectionRoute extends StatelessWidget {
+  /// {@macro LocationSelectionRoute}
   const LocationSelectionRoute({super.key, this.isInitialLoad = false});
+  
+  /// {@template isInitialized}
+  /// 
+  /// Encodes whether this route is being loaded as the user's first screen or
+  /// not.  This will get used by [LocationSelectionBody] to determine whether
+  /// to pop and replace or push [ChartPageRoute] when the user has selected a
+  /// location.
+  /// 
+  /// {@endtemplate}
   final bool isInitialLoad;
 
   @override
   Widget build(BuildContext context) {
     if (isInitialLoad) {
-      return Scaffold(
-        appBar: const LocationAppBar(),
-        drawer: const MainScaffoldDrawer(),
+      return const Scaffold(
+        appBar: LocationAppBar(),
+        drawer: MainScaffoldDrawer(),
         body: LocationSelectionBody(isInitialLoad: true),
       );
     } else {
@@ -37,14 +56,29 @@ class LocationSelectionRoute extends StatelessWidget {
   }
 }
 
+/// {@template LocationSelectionBody}
+/// 
+/// aszdf
+/// 
+/// {@endtemplate}
 class LocationSelectionBody extends StatefulWidget {
+  /// {@macro LocationSelectionBody}
   const LocationSelectionBody({super.key, this.isInitialLoad = false});
+  
+  /// {@macro isInitialized}
   final bool isInitialLoad;
 
   @override
   State<LocationSelectionBody> createState() => _LocationSelectionBodyState();
 }
 
+
+// FIX: Do a big refactor to move as many as possible of all those big google
+// map methods to the object at the bottom.  Two catches.  First, if it calls setState,
+// leave it here.  Second, figure out what to do about late final controller and
+// controller that starts null.  Gemini said I could either make it some kind of
+// getter if I know that it will only try to get the controller after it will
+// have been created or pass the controller directly as an argument to the method.
 class _LocationSelectionBodyState extends State<LocationSelectionBody> {
   final String apiKey =
       "AIzaSyA4jGoTQ5Gn_zW5xuXeMmb5BdYlAWG8_Bs"; // Use same key as index.html
@@ -92,12 +126,10 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
       );
     }
 
-    // context.read<PageIndexNotifier>().addListener(syncIsClickable);
   }
 
   @override
   void dispose() {
-    // context.read<PageIndexNotifier>().removeListener(syncIsClickable);
     _searchController.dispose();
     _mapController?.dispose();
     super.dispose();
@@ -513,4 +545,8 @@ class LocationAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+}
+
+class _GoogleMapsPageHelpers {
+
 }
