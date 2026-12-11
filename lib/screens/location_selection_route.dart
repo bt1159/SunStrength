@@ -72,12 +72,6 @@ class LocationSelectionBody extends StatefulWidget {
   State<LocationSelectionBody> createState() => _LocationSelectionBodyState();
 }
 
-// FIX: Do a big refactor to move as many as possible of all those big google
-// map methods to the object at the bottom.  Two catches.  First, if it calls setState,
-// leave it here.  Second, figure out what to do about late final controller and
-// controller that starts null.  Gemini said I could either make it some kind of
-// getter if I know that it will only try to get the controller after it will
-// have been created or pass the controller directly as an argument to the method.
 class _LocationSelectionBodyState extends State<LocationSelectionBody> {
   /// [Controller] tied to the search bar at the top
   final TextEditingController _searchController = TextEditingController();
@@ -96,6 +90,10 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
   /// location.
   Marker? _selectedMarker;
 
+  /// Monotonically increasing counter used to discard stale async geocoding
+  /// or place-lookup responses if a newer location selection has started.
+  int _selectionRequestToken = 0;
+
   /// [bool] that records if this screen should listen to tap.  This is needed
   /// because sometimes the [IndexedStack] works poorly with the [GoogleMap]
   /// and results in spurious "ghost clicks" after the screen should be hidden.
@@ -103,7 +101,10 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
   /// considered clickable, but this field will be false.  In this widget, the
   /// only thing that will manually make the [GoogleMap] not clickable is this
   /// button that launches the chart route with the selected location.
-  bool _isClickable = true;
+  bool _isMapInteractive = true;
+
+  /// Tracks whether an autocomplete suggestion selection is currently in flight
+  bool _isSelectingSuggestion = false;
 
   /// Wraps [_updateMarker] in a [setState] call
   void _updateMarkerAndSetState(NamedLatLng location) {
@@ -144,6 +145,12 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
         name: 'Temp',
       );
     }
+    if (widget.isInitialLoad) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        LocationAppBar.showLocationHelpDialog(context);
+      });
+    }
   }
 
   @override
@@ -153,85 +160,9 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
     super.dispose();
   }
 
-  // // Jumps the map view smoothly to the target coordinate
-  // Future<void> _moveMapTo(LatLng position) async {
-  //   double currentZoomeLevel = await _mapController?.getZoomLevel() ?? 0;
-  //   _mapController?.animateCamera(
-  //     CameraUpdate.newCameraPosition(
-  //       CameraPosition(target: position, zoom: currentZoomeLevel),
-  //     ),
-  //   );
-  // }
-
-  // // 1. Fetch autocomplete suggestions as the user types
-  // Future<List<Map<String, String>>?> _getAutocompleteSuggestions(
-  //   String input,
-  // ) async {
-  //   if (input.trim().isEmpty) {
-  //     return null;
-  //   }
-
-  //   try {
-  //     // 2. Set up the request
-  //     final request = gmaps_places.AutocompletionRequest()..input = input;
-  //     final gmaps.LatLng centerLatLng = gmaps.LatLng(
-  //       _currentPosition.latLng.latitude,
-  //       _currentPosition.latLng.longitude,
-  //     );
-  //     if (_mapController != null) {
-  //       LatLngBounds visibleRegion = await _mapController!.getVisibleRegion();
-  //       LatLng farLeft =
-  //           visibleRegion.southwest; // Bottom-left or far-left corner
-  //       LatLng farRight =
-  //           visibleRegion.northeast; // Top-right or far-right corner
-
-  //       double distanceInMeters = Geolocator.distanceBetween(
-  //         farLeft.latitude,
-  //         farLeft.longitude,
-  //         farLeft
-  //             .latitude, // Keep latitude constant to measure horizontal width
-  //         farRight.longitude,
-  //       );
-
-  //       request.locationBias = gmaps.CircleLiteral(
-  //         center: centerLatLng,
-  //         radius: distanceInMeters, // 50,000 meters = 50 km (approx. the size of Atlantic County and surroundings)
-  //       );
-  //     }
-
-  //     // 3. THE MAGIC FIX: If the input is a 5-digit number, force it to search cities/regions.
-  //     if (RegExp(r'^\d{5}$').hasMatch(input.trim())) {
-  //       request.types = ['(regions)'];
-  //     }
-
-  //     // 4. Await the modern Promise!
-  //     // getPlacePredictions now returns a JSPromise that resolves to an AutocompleteResponse
-  //     final gmaps_places.AutocompleteResponse response =
-  //         // await (service.getPlacePredictions(request) as JSPromise).toDart;
-  //         await service.getPlacePredictions(request);
-
-  //     // If no response or no predictions, return empty list
-  //     if (response.predictions.isEmpty) {
-  //       return [];
-  //     }
-
-  //     final List<Map<String, String>> results = [];
-
-  //     // 6. Loop through and extract what TypeAheadField needs
-  //     for (final p in response.predictions) {
-  //       results.add({'description': p.description, 'place_id': p.placeId});
-  //     }
-
-  //     return results;
-  //   } catch (e) {
-  //     // Catch network errors or API quota limits silently so the UI doesn't crash
-  //     print('Error fetching autocomplete suggestions: $e');
-  //     return [];
-  //   }
-  // }
-
   @override
   Widget build(BuildContext context) {
+    print('Is it the initial load? ${widget.isInitialLoad}');
     return Stack(
       children: [
         // THE MAP (Fills the background)
@@ -241,32 +172,38 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
             zoom: 4,
           ),
           onMapCreated: (controller) {
+            // The GoogleMap widget creates the map controller internally and
+            // then passes it to the widget tree here.
             _googleMapsPageHelpers.mapController = controller;
           },
           markers: _selectedMarker != null ? {_selectedMarker!} : {},
 
           // ACTION: User clicks a spot on the map
           onTap: (LatLng tappedPosition) async {
-            if (!_isClickable) return;
-            print('Running GoogleMap.onTap()');
-            // Automatically fill the search bar text
+            if (!_isMapInteractive || _isSelectingSuggestion) {
+              return;
+            }
+            FocusManager.instance.primaryFocus?.unfocus();
+            final int thisRequestToken = ++_selectionRequestToken;
+            print('Running GoogleMap.onTap(), tappedPosition: $tappedPosition');
             String? address = await _googleMapsPageHelpers.getAddressFromLatLng(
               tappedPosition,
             );
+            final NamedLatLng newLocation = NamedLatLng.fromLatLng(
+              latLng: tappedPosition,
+              name: address ?? _searchController.text,
+            );
+
+            if (!mounted || _selectionRequestToken != thisRequestToken) {
+              return;
+            }
             if (address != null) {
               print('Got address after clicking the map, address: $address');
               _searchController.text = address;
             } else {
               print('Clicked map but address was null');
             }
-
-            final NamedLatLng newLocation = NamedLatLng.fromLatLng(
-              latLng: tappedPosition,
-              name: _searchController.text,
-            );
-            if (!mounted) return;
             _updateMarkerAndSetState(newLocation);
-            // _moveMapTo(tappedPosition);
 
             print('Finishing GoogleMap.onTap()');
           },
@@ -310,37 +247,46 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
 
                 // ACTION: User selects an address suggestion
                 onSelected: (suggestion) async {
-                  print('Running TypeAheadField.onSelected');
-                  _searchController.text = suggestion['description']!;
+                  try {
+                    _isSelectingSuggestion = true;
+                    final int thisRequestToken = ++_selectionRequestToken;
+                    print('Running TypeAheadField.onSelected');
+                    _searchController.text = suggestion['description']!;
 
-                  print(
-                    'In TypeAheadField.onSelected, about to call and await _getLatLngFromPlaceId()',
-                  );
-                  LatLng? targetCoordinates = await _googleMapsPageHelpers
-                      .getLatLngFromPlaceId(suggestion['place_id']!);
-                  print(
-                    'In TypeAheadField.onSelected, just got back response from _getLatLngFromPlaceId()',
-                  );
-                  if (targetCoordinates != null) {
-                    final NamedLatLng newLocation = NamedLatLng.fromLatLng(
-                      latLng: targetCoordinates,
-                      name: _searchController.text,
-                    );
                     print(
-                      'In TypeAheadField.onSelected, targetCoordinates received were NOT null',
+                      'In TypeAheadField.onSelected, about to call and await _getLatLngFromPlaceId()',
                     );
-                    if (!mounted) return;
-                    _updateMarkerAndSetState(newLocation);
-                    _googleMapsPageHelpers.moveMapTo(
-                      targetCoordinates,
-                    ); //This is actually async, does that matter?
+                    LatLng? targetCoordinates = await _googleMapsPageHelpers
+                        .getLatLngFromPlaceId(suggestion['place_id']!);
                     print(
-                      'In TypeAheadField.onSelected, just triggered _updateMarker and _moveMapTo',
+                      'In TypeAheadField.onSelected, just got back response from _getLatLngFromPlaceId(), targetCoordinates: $targetCoordinates',
                     );
-                  } else {
-                    print(
-                      'In TypeAheadField.onSelected, targetCoordinates received were null',
-                    );
+                    if (targetCoordinates != null) {
+                      final NamedLatLng newLocation = NamedLatLng.fromLatLng(
+                        latLng: targetCoordinates,
+                        name: _searchController.text,
+                      );
+                      print(
+                        'In TypeAheadField.onSelected, targetCoordinates received were NOT null',
+                      );
+                      if (!mounted ||
+                          _selectionRequestToken != thisRequestToken) {
+                        return;
+                      }
+                      _updateMarkerAndSetState(newLocation);
+                      await _googleMapsPageHelpers.moveMapTo(
+                        targetCoordinates,
+                      ); //This is actually async, does that matter?
+                      print(
+                        'In TypeAheadField.onSelected, just triggered _updateMarker and _moveMapTo',
+                      );
+                    } else {
+                      print(
+                        'In TypeAheadField.onSelected, targetCoordinates received were null',
+                      );
+                    }
+                  } finally {
+                    _isSelectingSuggestion = false;
                   }
                 },
               ),
@@ -350,41 +296,85 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
         // "GO" BUTTON TO NAVIGATE TO HEATMAP
         Positioned(
           bottom: 30,
-          width: 400,
-          right: 70,
-          child: ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 15),
-            ),
-            onPressed: () {
-              _isClickable = false;
-              // Pass _currentPosition (LatLng) to your next 2D heatmap screen
-              print("Proceeding with coordinates: $_currentPosition");
-              context.read<ChartSettingsNot>().updateCurrentChartSettings(
-                newLocation: _currentPosition,
-              );
-              print(
-                "Just finished updating current location CurrentChartSettingsNotifier.  About to pop or push",
-              );
-              // If user came from heat map to change location, pop.  If user came here because no saved location, push (or replace?)
-              if (widget.isInitialLoad) {
-                Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(builder: (_) => const ChartPageRoute()),
-                );
-              } else {
-                Navigator.of(context).pop();
-              }
-              print("Just triggerred an navigator route change");
-              if (context.read<SavedAppSettingsNot>().value?.defaultLocation ==
-                  null) {
-                context.read<SavedAppSettingsNot>().updateLocation(
-                  _currentPosition,
-                );
-              }
-            },
-            child: const Text(
-              "Generate Sun Strength Heatmap",
-              style: TextStyle(fontSize: 16),
+          left: 20,
+          right: 20,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: 400),
+              child: SizedBox(
+                width: double.infinity,
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    shape: const StadiumBorder(),
+                    shadows: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 1.0),
+                        blurRadius: 12,
+                        spreadRadius: 1,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      // High-contrast primary accent instead of dark-mode surface grey
+                      backgroundColor:
+                          Theme.of(context).brightness == Brightness.dark
+                          ? Theme.of(context).colorScheme.onPrimary
+                          : Theme.of(context).colorScheme.primary,
+                      foregroundColor:
+                          Theme.of(context).brightness == Brightness.dark
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context).colorScheme.onPrimary,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 16,
+                        horizontal: 24,
+                      ),
+                    ),
+                    onPressed: () {
+                      _isMapInteractive = false;
+                      print("Proceeding with coordinates: $_currentPosition");
+                      context
+                          .read<ChartSettingsNot>()
+                          .updateCurrentChartSettings(
+                            newLocation: _currentPosition,
+                          );
+                      print(
+                        "Just finished updating current location CurrentChartSettingsNotifier.  About to pop or push",
+                      );
+                      // If user came from heat map to change location, pop.  If user came here because no saved location, push (or replace?)
+                      if (widget.isInitialLoad) {
+                        Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(
+                            builder: (_) => const ChartPageRoute(),
+                          ),
+                        );
+                      } else {
+                        Navigator.of(context).pop();
+                      }
+                      print("Just triggerred an navigator route change");
+                      if (context
+                              .read<SavedAppSettingsNot>()
+                              .value
+                              ?.defaultLocation ==
+                          null) {
+                        context.read<SavedAppSettingsNot>().updateLocation(
+                          _currentPosition,
+                        );
+                      }
+                    },
+                    child: const Text(
+                      "Get Sun Strength",
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -393,8 +383,35 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
   }
 }
 
+/// {@template LocationAppBar}
+///
+/// [Scaffold.appBar] for this route extracted for code readability.
+///
+/// {@endtemplate}
 class LocationAppBar extends StatelessWidget implements PreferredSizeWidget {
+  /// {@macro LocationAppBar}
   const LocationAppBar({super.key});
+
+  static Future<void> showLocationHelpDialog(BuildContext context) {
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Information'),
+        content: SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: 600),
+            child: const InformationPageTextLocation(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Ok'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -418,6 +435,13 @@ class LocationAppBar extends StatelessWidget implements PreferredSizeWidget {
                   },
                   icon: const Icon(Icons.arrow_back),
                 ),
+
+          actions: [
+            IconButton(
+              onPressed: () => showLocationHelpDialog(context),
+              icon: Icon(Icons.info),
+            ),
+          ],
         );
       },
     );
@@ -427,11 +451,29 @@ class LocationAppBar extends StatelessWidget implements PreferredSizeWidget {
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 }
 
+/// {@template GoogleMapsPageHelpers}
+///
+/// Helper class designed for [_LocationSelectionBodyState] that holds most of
+/// the map- and search-related functions.
+///
+/// Functions extracted to this object for code readability.
+///
+/// The [GoogleMapController] is automatically instantiated by the [GoolgeMap]
+/// widget when it is built, but that controller is then passed here to be used.
+/// This object is responsible for disposing of that controller, which is does
+/// in [dispose].  Since this objet is NOT a widget, its [dispose] function is
+/// called in [_LocationSelectionBodyState.dispose].
+///
+/// {@endtemplate}
 class _GoogleMapsPageHelpers {
+  /// {@macro GoogleMapsPageHelpers}
   _GoogleMapsPageHelpers();
 
+  /// Controller created by the [GoogleMap] widget
   GoogleMapController? mapController;
 
+  /// Method to dispose of [mapController].  This is called by
+  /// [_LocationSelectionBodyState.dispose].
   void dispose() {
     mapController?.dispose();
   }
@@ -447,7 +489,7 @@ class _GoogleMapsPageHelpers {
   final gmaps_places.AutocompleteService _service =
       gmaps_places.AutocompleteService();
 
-  // Jumps the map view smoothly to the target coordinate
+  /// Pans the map visual inside [GoogleMap] to a given latitude and longitude
   Future<void> moveMapTo(LatLng position) async {
     double currentZoomeLevel = await mapController?.getZoomLevel() ?? 0;
     mapController?.animateCamera(
@@ -457,7 +499,8 @@ class _GoogleMapsPageHelpers {
     );
   }
 
-  // 1. Fetch autocomplete suggestions as the user types
+  /// Given the string in the search bar, fetches a list of autocomplete
+  /// suggestions from the Google service.
   Future<List<Map<String, String>>?> getAutocompleteSuggestions({
     required String input,
     required NamedLatLng currentPosition,
@@ -525,9 +568,12 @@ class _GoogleMapsPageHelpers {
     }
   }
 
-  // 2. Fetch Lat/Lng coordinates using a selected Place ID
+  /// Utility class to convert [placeId] from google autocomplete service to
+  /// latitude and longitude
   Future<LatLng?> getLatLngFromPlaceId(String placeId) async {
-    print('starting _getLatLngFromPlaceId.  placeId: $placeId');
+    print(
+      'starting _getLatLngFromPlaceId.  placeId: $placeId.  This is only ever called from TypeAheadField.onSelected',
+    );
 
     try {
       // Set up the API call.  You first instantiate the [gmaps_places.Place] using
@@ -610,10 +656,11 @@ class _GoogleMapsPageHelpers {
     return null;
   }
 
-  // 3. Reverse Geocode: Get text address from map click coordinates
+  /// Utility class to convert a set of latitude and longitude to an actual
+  /// address
   Future<String?> getAddressFromLatLng(LatLng position) async {
     print(
-      'starting _getAddressFromPlaceId.  position.latitude: ${position.latitude},   position.longitude: ${position.longitude}',
+      'starting _getAddressFromLatLng.  position.latitude: ${position.latitude},   position.longitude: ${position.longitude}.  This is only ever called from GoogleMaps.onTap',
     );
     try {
       // 1. Initialize the native JS Geocoder engine
@@ -658,5 +705,67 @@ class _GoogleMapsPageHelpers {
       return null;
     }
     return null;
+  }
+}
+
+/// {@template InformationPageTextLocation}
+///
+/// A [Column] of just the text that will be served in the informational pop up.
+///
+/// {@endtemplate}
+class InformationPageTextLocation extends StatelessWidget {
+  /// {@macro InformationPageTextLocation}
+  const InformationPageTextLocation({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeading('Heatmap chart', spaceBefore: false),
+        BodyParagraph(
+          'This chart shows the strength of the sun at every moment throughout '
+          'an entire year.  As you look across the chart from left to right, you '
+          'go from one day to the next, so the far left is January 1st.  As you go '
+          'up in the chart, from the bottom to the top, you go from the beginning '
+          'to the end of a single day.  You can hover your cursor over the chart '
+          'to see the time and date of any specific point and the strength of the '
+          'sun at that point.\n\n'
+          'The "strength" of the sun is always shown as a percentage of the '
+          'strongest sun strength the Earth ever gets, in other words when the sun '
+          'is straight up in the sky at the equator.\n\n'
+          'You may be suprised by how many places on Earth routinely get over 90% '
+          'of that max strength, but it\'s true!',
+        ),
+        SectionHeading('Visible light vs. UV bands'),
+        BodyParagraph(
+          'There are three buttons that let you select why kind of sunlight the chart '
+          'is considering.  If you click "Visible light", you are essentially looking '
+          'at how much visible light your location is reciving. This is pretty much like '
+          'the calculators only that calculate your solar energy savings.\n\n'
+          'When you click UV-A or UV-B, you are only considering the sun\'s ultraviolet '
+          'light.  This is what really matters if you are focusing on skin health and '
+          'avoiding sunburn.\n\n'
+          'Within ultraviolet light, UV-B is the portion that is, by far, the most dangerous. '
+          'You should absolutely avoid a lot of UV-B exposure.  Luckily, most UV-B light gets '
+          'blocked whever the sun is a decent amount away from straight overhead.\n\n'
+          'Even though UV-A is not as harmful as UV-B, it is better at getting through the '
+          'atmosphere.  That means it is still dangerous even when the sun is much lower in '
+          'the sky.\n\n'
+          'So, what should you click?  Usually, looking at UV-A is the best bet if you are '
+          'trying to protect your skin.  That said, it is sometimes helpful to check out '
+          'UV-B to see the times you should definitely be the most careful.',
+        ),
+        SectionHeading('Visible light vs. UV bands'),
+        BodyParagraph(
+          'The bottom chart primarily shows where the sun will be at any point '
+          'during one specific day.  The circular chart works like a compass, so if '
+          'it shows the sun at the far left edge at a certain time, that means the '
+          'sun will be due East in the sky when it rises.  As the sun gets higher in '
+          'the sky, it moves toward the center.  Basically, it\'s a bit like looking '
+          'down from a bird\'s eye view.',
+        ),
+      ],
+    );
   }
 }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:sun_strength_app/models/helpers.dart';
 import 'package:sun_strength_app/models/row_to_column.dart';
 
 import '../models/chart_notifiers.dart';
@@ -205,7 +206,7 @@ class ChartAppBar extends StatelessWidget implements PreferredSizeWidget {
               content: SingleChildScrollView(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: 600),
-                  child: const InformationPageText(),
+                  child: const InformationPageTextChart(),
                 ),
               ),
               actions: [
@@ -233,9 +234,9 @@ class ChartAppBar extends StatelessWidget implements PreferredSizeWidget {
 /// A [Column] of just the text that will be served in the informational pop up.
 /// 
 /// {@endtemplate}
-class InformationPageText extends StatelessWidget {
+class InformationPageTextChart extends StatelessWidget {
   /// {@macro InformationPageText}
-  const InformationPageText({
+  const InformationPageTextChart({
     super.key,
   });
 
@@ -244,8 +245,8 @@ class InformationPageText extends StatelessWidget {
     return const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionHeading('Heatmap chart', spaceBefore: false),
-        _BodyParagraph(
+        SectionHeading('Heatmap chart', spaceBefore: false),
+        BodyParagraph(
           'This chart shows the strength of the sun at every moment throughout '
           'an entire year.  As you look across the chart from left to right, you '
           'go from one day to the next, so the far left is January 1st.  As you go '
@@ -259,8 +260,8 @@ class InformationPageText extends StatelessWidget {
           'You may be suprised by how many places on Earth routinely get over 90% '
           'of that max strength, but it\'s true!',
         ),
-        _SectionHeading('Visible light vs. UV bands'),
-        _BodyParagraph(
+        SectionHeading('Visible light vs. UV bands'),
+        BodyParagraph(
           'There are three buttons that let you select why kind of sunlight the chart '
           'is considering.  If you click "Visible light", you are essentially looking '
           'at how much visible light your location is reciving. This is pretty much like '
@@ -278,8 +279,8 @@ class InformationPageText extends StatelessWidget {
           'trying to protect your skin.  That said, it is sometimes helpful to check out '
           'UV-B to see the times you should definitely be the most careful.',
         ),
-        _SectionHeading('Visible light vs. UV bands'),
-        _BodyParagraph(
+        SectionHeading('Visible light vs. UV bands'),
+        BodyParagraph(
           'The bottom chart primarily shows where the sun will be at any point '
           'during one specific day.  The circular chart works like a compass, so if '
           'it shows the sun at the far left edge at a certain time, that means the '
@@ -292,49 +293,4 @@ class InformationPageText extends StatelessWidget {
   }
 }
 
-/// {@template _SectionHeading}
-/// 
-/// Simple widget that wraps a [Text] that is formatted as a heading for the
-/// informational pop up.
-/// 
-/// {@endtemplate}
-class _SectionHeading extends StatelessWidget {
-  /// {@macro _SectionHeading}
-  const _SectionHeading(this.text, {this.spaceBefore = true});
 
-  final String text;
-  final bool spaceBefore;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: spaceBefore
-          ? const EdgeInsets.only(top: 16, bottom: 6)
-          : const EdgeInsets.only(bottom: 6),
-      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-    );
-  }
-}
-
-/// {@template _BodyParagraph}
-/// 
-/// Simple widget that wraps a [Text] that is formatted as body text for the
-/// informational pop up.
-/// 
-/// {@endtemplate}
-class _BodyParagraph extends StatelessWidget {
-  
-  /// {@macro _BodyParagraph}
-  const _BodyParagraph(this.text, {this.spaceAfter = false});
-
-  final String text;
-  final bool spaceAfter;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: spaceAfter ? const EdgeInsets.only(bottom: 12) : EdgeInsets.zero,
-      child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
-    );
-  }
-}

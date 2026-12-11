@@ -1163,3 +1163,50 @@ enum CoordinateAxis(
 
   Vector3 get normalVector => Vector3(xValue, yValue, zValue);
 }
+
+/// {@template _SectionHeading}
+/// 
+/// Simple widget that wraps a [Text] that is formatted as a heading for the
+/// informational pop up.
+/// 
+/// {@endtemplate}
+class SectionHeading extends StatelessWidget {
+  /// {@macro _SectionHeading}
+  const SectionHeading(this.text, {super.key, this.spaceBefore = true});
+
+  final String text;
+  final bool spaceBefore;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: spaceBefore
+          ? const EdgeInsets.only(top: 16, bottom: 6)
+          : const EdgeInsets.only(bottom: 6),
+      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+    );
+  }
+}
+
+/// {@template _BodyParagraph}
+/// 
+/// Simple widget that wraps a [Text] that is formatted as body text for the
+/// informational pop up.
+/// 
+/// {@endtemplate}
+class BodyParagraph extends StatelessWidget {
+  
+  /// {@macro _BodyParagraph}
+  const BodyParagraph(this.text, {super.key, this.spaceAfter = false});
+
+  final String text;
+  final bool spaceAfter;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: spaceAfter ? const EdgeInsets.only(bottom: 12) : EdgeInsets.zero,
+      child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
+    );
+  }
+}

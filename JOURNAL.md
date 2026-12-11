@@ -1,6 +1,34 @@
 # Daily log
 ##2026-12-11
-Why did I need this API key for google maps stuff? "AIzaSyA4jGoTQ5Gn_zW5xuXeMmb5BdYlAWG8_Bs"
+Why did I need this API key for google maps stuff?
+"AIzaSyA4jGoTQ5Gn_zW5xuXeMmb5BdYlAWG8_Bs"
+
+Continuing my process of refactoring/cleaning and working through DartDoc.  I
+have now done a lot in location_selection_route.
+
+Here are the key things I still want to do:
+### location_selection_route
+- Write the pop up info. text
+- Fix the hit behavior problems between the pop up and the Google Map.  (i.e.,
+  scrolling the dialog box scrolls the map, clicking outside the dialog box
+  closes it but then also adds a marker).
+- When there is a leading icon in the appbar, I think it overwrites the drawer.
+  That's weird.  Should there even be a drawer?  Maybe there actually isn't.
+  Need to investigate.
+- Never display that ugly and useless google maps code.  Without thinking too
+  deeply, I see the following improvements/fixes:
+  Add a user toggle setting.  In one mode, Google Maps gives them the exact
+  lat/lng they click.  In the other mode, Google Maps looks for the city (or
+  something) they clicked and then returns the center of that city.  In the
+  first case, instead of that code, you would see lat and lng.  In the second,
+  you would just see the city name.  This only matters when the user clicks the
+  map.
+- I should probably add some visual indicator to the annual heat map that shows
+  the date selected.   Otherwise, it is a little hard to tell.
+### globe_widget
+- Add the hourly labels.
+- The location buttons are currently laying out in a column all the time.  Why
+  is that?
 
 ## 2026-10-02
 I have an issue with the way I am setting up flexible sometimes.  What happens when I have more space available then the sum of the rigid widget widths and the cutoffWidths?  How do I allocate that space.  Does it all go to the minMax widgets until they all hit their maxes and THEN it goes to the actually flexible ones?
