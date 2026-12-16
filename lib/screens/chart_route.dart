@@ -4,7 +4,6 @@ import 'package:sun_strength_app/models/helpers.dart';
 import 'package:sun_strength_app/models/row_to_column.dart';
 
 import '../models/chart_notifiers.dart';
-import '../models/helpers.dart';
 import '../models/main_notifiers.dart';
 import '../models/orbit_calcs.dart';
 import '../widgets/azimuth_widget.dart';
@@ -30,7 +29,7 @@ class ChartPageRoute extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const ChartAppBar(),
-      drawer: const MainScaffoldDrawer(),
+      endDrawer: const MainScaffoldDrawer(),
       body: Builder(
         builder: (context) {
           if (context.read<ChartSettingsNot>().value == null) {
@@ -219,6 +218,15 @@ class ChartAppBar extends StatelessWidget implements PreferredSizeWidget {
           ),
           icon: Icon(Icons.info),
         ),
+     
+            Builder(
+              builder: (scaffoldContext) => IconButton(
+                onPressed: () => Scaffold.of(scaffoldContext).openEndDrawer(),
+                icon: const Icon(Icons.menu),
+                tooltip: MaterialLocalizations.of(scaffoldContext)
+                    .openAppDrawerTooltip,
+              ),
+            ),
       ],
     );
   }

@@ -50,12 +50,12 @@ class BirdsEyeWidget extends StatelessWidget {
         final AzimuthChartData azimuthChartData = generateLists(
           osSingleDay: dayDataNotifier.value,
         );
-        return Selector<SavedAppSettingsNot, NamedColorMap?>(
+        return Selector<AppSettingsNot, NamedColorMap?>(
           selector: (_, savedAppSettingsNotifier) =>
               savedAppSettingsNotifier.value?.colorScheme,
           shouldRebuild: (previous, next) => previous?.$1 != next?.$1,
           builder: (context, myColorScheme, _) =>
-              Selector<SavedAppSettingsNot, bool>(
+              Selector<AppSettingsNot, bool>(
                 selector: (_, savedAppSettingsNotifier) =>
                     savedAppSettingsNotifier.value?.twelveHour ?? true,
                 builder: (context, twelveHour, _) =>

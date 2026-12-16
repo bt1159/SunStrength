@@ -34,16 +34,24 @@
 ///{@endtemplate}
 library;
 
+import 'dart:async';
 import 'dart:convert';
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:ui' as ui;
 
 import 'package:collection/collection.dart';
 import 'package:color_map/color_map.dart';
 import 'package:flutter/foundation.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:google_maps/google_maps_core.dart' as gmaps;
+import 'package:google_maps/google_maps_geocoding.dart' as gmaps_geo;
+import 'package:google_maps/google_maps_places.dart' as gmaps_places;
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sun_strength_app/models/helpers.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:vector_math/vector_math_64.dart' hide Colors;
 
@@ -157,20 +165,42 @@ class NamedLatLng implements LatLng {
     required this.name,
     required this.latitudeRaw,
     required this.longitudeRaw,
+    required this.placeType,
   });
 
   NamedLatLng.fromMap({required Map<String, dynamic> inputMap})
     : name = inputMap['name'],
       latitudeRaw = inputMap['lat'],
-      longitudeRaw = inputMap['lon'];
+      longitudeRaw = inputMap['lon'],
+      placeType = PlaceType.values.byName(
+        inputMap['placeType'] as String? ?? 'coordinates',
+      );
 
   NamedLatLng.fromLatLng({required LatLng latLng, required this.name})
     : latitudeRaw = latLng.latitude,
-      longitudeRaw = latLng.longitude;
+      longitudeRaw = latLng.longitude,
+      placeType = PlaceType.coordinates;
+
+  NamedLatLng.fromUnnamedLatLng({required LatLng latLng})
+    : latitudeRaw = latLng.latitude,
+      longitudeRaw = latLng.longitude,
+      name = formatCoordinates(latLng.latitude, latLng.longitude),
+      placeType = PlaceType.coordinates;
+
+  NamedLatLng.fromJSLocation({
+    required gmaps.LatLng jsLocation,
+    required this.name,
+    required this.placeType,
+  }) : latitudeRaw = jsLatLngToFlutterLatLng(jsLocation).latitude,
+       longitudeRaw = jsLatLngToFlutterLatLng(jsLocation).longitude;
+
+  static LatLng jsLatLngToFlutterLatLng(gmaps.LatLng jsLocation) =>
+      LatLng(jsLocation.lat.toDouble(), jsLocation.lng.toDouble());
 
   final String name;
   final double latitudeRaw;
   final double longitudeRaw;
+  final PlaceType placeType;
 
   @override
   double get latitude => latitudeRaw.latitudeFix();
@@ -182,17 +212,21 @@ class NamedLatLng implements LatLng {
     'name': name,
     'lat': latitude,
     'lon': longitude,
+    'placeType': placeType.name,
   };
   Map<String, Object> get toObjMap => {
     'name': name,
     'lat': latitude,
     'lon': longitude,
+    'placeType': placeType.name,
   };
 
   String get toJSONString => jsonEncode(toMap);
 
   @override
-  String toString() => 'name: $name, lat: $latitude, lon: $longitude';
+  String toString() =>
+      'name: $name, lat: $latitude, lon: $longitude, '
+      'placeType: ${placeType.name}';
 
   @override
   bool operator ==(Object other) {
@@ -200,11 +234,12 @@ class NamedLatLng implements LatLng {
         other is NamedLatLng &&
             other.name == name &&
             other.latitude == latitude &&
-            other.longitude == longitude;
+            other.longitude == longitude &&
+            other.placeType == placeType;
   }
 
   @override
-  int get hashCode => Object.hash(name, latitude, longitude);
+  int get hashCode => Object.hash(name, latitude, longitude, placeType);
 
   @override
   Object toJson() => toMap;
@@ -246,6 +281,16 @@ class ChartSettings {
   final tz.Location timeZone;
   final double h = 0;
 
+  ChartSettings.updateWithSyncedSettings({
+    required ChartSettings original,
+    required SyncedSettings settingsToSync,
+  }) : location = original.location,
+       timeZone = original.timeZone,
+       year = settingsToSync.year;
+
+  bool syncRequired({required SyncedSettings settingsToSync}) =>
+      year != settingsToSync.year;
+
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
@@ -286,20 +331,24 @@ class AppSettings {
     bool? twelveHour,
     int? defaultYear,
     NamedColorMap? colorScheme,
+    PlaceType? placeType,
   }) : defaultYear = defaultYear ?? tz.TZDateTime.now(tz.UTC).year,
        twelveHour = twelveHour ?? true,
-       colorScheme = colorScheme ?? namedColorMaps.first;
+       colorScheme = colorScheme ?? namedColorMaps.first,
+       placeType = placeType ?? PlaceType.address;
 
   final NamedLatLng? defaultLocation;
   final bool twelveHour;
   final int? defaultYear;
   final NamedColorMap colorScheme;
+  final PlaceType placeType;
 
   factory AppSettings.fromSaved(SharedPreferences prefs) {
     NamedLatLng? newDefaultLocation;
     bool twelveHour = true;
     int? newDefaultYear;
     NamedColorMap? newColorScheme;
+    PlaceType newPlaceType = PlaceType.address;
 
     // Parse out location
     final String? savedLocJsonString = prefs.getString(
@@ -315,6 +364,15 @@ class AppSettings {
     final String? savedTwelveHourJsonString = prefs.getString('twelveHour');
     if (savedTwelveHourJsonString != null) {
       twelveHour = jsonDecode(savedTwelveHourJsonString) as bool;
+    }
+
+    // Parse out placeType
+    final String? savedPlaceTypeString = prefs.getString('placeType');
+    if (savedPlaceTypeString != null) {
+      newPlaceType = PlaceType.values.firstWhere(
+        (element) => element.name == savedPlaceTypeString,
+        orElse: () => PlaceType.address,
+      );
     }
 
     // Parse out year
@@ -333,15 +391,21 @@ class AppSettings {
 
     return AppSettings(
       defaultLocation: newDefaultLocation,
+      placeType: newPlaceType,
       twelveHour: twelveHour,
       defaultYear: newDefaultYear,
       colorScheme: newColorScheme,
     );
   }
 
+  /// Creates a [SyncedSettings] object to simplify the process of updating
+  /// [ChartSettingsNot] from an updated [AppSettings]
+  SyncedSettings? settingsToSync() =>
+      defaultYear != null ? SyncedSettings(year: defaultYear!) : null;
+
   @override
   String toString() =>
-      'SavedAppSettings, defaultLocation: $defaultLocation, twelveHour: $twelveHour, year: $defaultYear, colorScheme: $colorScheme)';
+      'SavedAppSettings, defaultLocation: $defaultLocation, twelveHour: $twelveHour, year: $defaultYear, colorScheme: $colorScheme, placeType: ${placeType.name})';
 
   @override
   bool operator ==(Object other) {
@@ -354,12 +418,46 @@ class AppSettings {
         other.defaultLocation?.longitude == defaultLocation?.longitude &&
         other.twelveHour == twelveHour &&
         other.defaultYear == defaultYear &&
-        other.colorScheme == colorScheme;
+        other.colorScheme == colorScheme &&
+        other.placeType == placeType;
   }
 
   @override
-  int get hashCode =>
-      Object.hash(defaultLocation, twelveHour, defaultYear, colorScheme);
+  int get hashCode => Object.hash(
+    defaultLocation,
+    twelveHour,
+    defaultYear,
+    colorScheme,
+    placeType,
+  );
+}
+
+/// {@template SyncedSettings}
+///
+/// This class holds the settings that must be kept in sync between
+/// [AppSettings] and [ChartSettings].  This way, in the
+/// [ChangeNotifierProxyProvider] used to expose [ChartSettingsNot], the update
+/// function used to pass updates of [AppSettings] along to [ChartSettings] does
+/// not need to contain the logic to decide which settings must be kept in sync
+/// and which should not.  That logic is defined by adding those settings to
+/// this object.  Then, when [AppSettingsNot.notifyListeners] is called, this
+/// object is created from it and passed to
+/// [ChartSettingsNot.updateCurrentChartSettings]
+///
+/// {@endtemplate}
+class SyncedSettings {
+  /// {@macro SyncedSettings}
+  const SyncedSettings({required this.year});
+
+  final int year;
+
+  @override
+  bool operator ==(Object other) {
+    return other is SyncedSettings && other.year == year;
+  }
+
+  @override
+  int get hashCode => year.hashCode;
 }
 
 /// [Future] function that converts the raw data in OrbSolValues into an actual
@@ -721,53 +819,179 @@ class MainScaffoldDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Drawer(
-      child: ListView(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => Navigator.pop(context),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: GestureDetector(
+          onTap: () {},
+          child: Drawer(
+            child: Column(
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: 100),
+                  child: DrawerHeader(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    child: Align(
+                      alignment: Alignment.bottomLeft,
+                      child: Text(
+                        'Settings',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.onPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    children: [
+                      ListTile(
+                        onTap: () {
+                          final bool currentTwelveHour =
+                              context
+                                  .read<AppSettingsNot>()
+                                  .value
+                                  ?.twelveHour ??
+                              true;
+                          if (kDebugMode) {
+                            print('currentTwelveHour: $currentTwelveHour');
+                          }
+                          context.read<AppSettingsNot>().updateTwelveHour(
+                            !currentTwelveHour,
+                          );
+                          Navigator.of(context).pop();
+                        },
+                        title: Text('Toggle AM/PM vs. 24 hour display'),
+                      ),
+                      ListTile(
+                        onTap: () async {
+                          final bool? yearChanged = await showDialog<bool>(
+                            context: context,
+                            builder: (BuildContext context) => YearPickerTile(),
+                          );
+                          if ((yearChanged ?? false) && context.mounted) {
+                            Navigator.of(context).pop();
+                          }
+                        },
+                        title: Text('Change Year'),
+                      ),
+                      const PlaceTypeRadioList(),
+                      ExpansionTile(
+                        title: Text('Dev only'),
+                        children: [
+                          ListTile(
+                            onTap: () =>
+                                context.read<AppSettingsNot>().clearSettings(),
+                            title: Text('Wipe defaults'),
+                          ),
+                          ListTile(
+                            onTap: () {
+                              WidgetsFlutterBinding.ensureInitialized();
+                              runApp(MyApp(key: UniqueKey()));
+                            },
+                            title: Text('Restart app'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                SafeArea(
+                  top: false,
+                  child: Material(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
+                    child: InkWell(
+                      onTap: () => Navigator.pop(context),
+                      child: SizedBox(
+                        height: 56.0, // Matches standard ListTile height
+                        width: double.infinity,
+                        child: Center(
+                          child: Icon(
+                            Icons.arrow_forward,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// {@template PlaceTypeRadioList}
+///
+/// Widget that holds all the widgets needed for the radio button method to
+/// change the setting for narrowest accepted [PlaceType].
+///
+/// This widget first contains a [RadioGroup], which manages the coordination
+/// between the separate radio button widgets.  That widget does not display
+/// anything.  Then, there is an [ExpansionTile] to open & close the radio
+/// button list.  After that is the list of [RadioListTile] widgets, each of
+/// which holds an option for [PlaceType].
+///
+/// {@endtemplate}
+class PlaceTypeRadioList extends StatefulWidget {
+  /// {@macro PlaceTypeRadioList}
+  const new({super.key});
+
+  @override
+  State<PlaceTypeRadioList> createState() => _PlaceTypeRadioListState();
+}
+
+/// {@macro PlaceTypeRadioList}
+class _PlaceTypeRadioListState extends State<PlaceTypeRadioList> {
+  /// {@macro PlaceTypeRadioList}
+  PlaceType? placeType;
+
+  /// Sets the initially-selected radio button to the current app default
+  @override
+  void initState() {
+    super.initState();
+    placeType = context.read<AppSettingsNot>().value?.placeType;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RadioGroup<PlaceType>(
+      onChanged: (value) {
+        if (value != null) {
+          context.read<AppSettingsNot>().updatePlaceType(value);
+          context.read<ChartSettingsNot>().considerNewPlaceTypeFilter(value);
+        }
+        setState(() {
+          placeType = value;
+        });
+        Navigator.pop(context);
+      },
+      groupValue: placeType,
+      child: ExpansionTile(
+        title: Text('Narrowest location type'),
         children: [
-          ListTile(
-            onTap: () {
-              final bool currentTwelveHour =
-                  context.read<SavedAppSettingsNot>().value?.twelveHour ?? true;
-              if (kDebugMode) {
-                print('currentTwelveHour: $currentTwelveHour');
-              }
-              context.read<SavedAppSettingsNot>().updateTwelveHour(
-                !currentTwelveHour,
-              );
-              Navigator.of(context).pop();
-            },
-            title: Text('Toggle AM/PM vs. 24 hour display'),
+          RadioListTile(
+            value: PlaceType.coordinates,
+            title: Text('Coordinates'),
           ),
-          ListTile(
-            onTap: () async {
-              final bool? yearChanged = await showDialog<bool>(
-                context: context,
-                builder: (BuildContext context) => YearPickerTile(),
-              );
-              if ((yearChanged ?? false) && context.mounted) {
-                Navigator.of(context).pop();
-              }
-            },
-            title: Text('Change Year'),
+          RadioListTile(
+            value: PlaceType.address,
+            title: Text('Street address'),
           ),
-          ExpansionTile(
-            title: Text('Dev only'),
-            children: [
-              ListTile(
-                onTap: () =>
-                    context.read<SavedAppSettingsNot>().clearSettings(),
-                title: Text('Wipe defaults'),
-              ),
-              ListTile(
-                onTap: () {
-                  WidgetsFlutterBinding.ensureInitialized();
-                  // savedSettings = SavedSettingsNotifier();
-                  runApp(MyApp(key: UniqueKey()));
-                },
-                title: Text('Restart app'),
-              ),
-            ],
-          ),
+          RadioListTile(value: PlaceType.locality, title: Text('City')),
         ],
       ),
     );
@@ -792,16 +1016,13 @@ class YearPickerTile extends StatefulWidget {
 class _YearPickerTileState extends State<YearPickerTile> {
   /// The currently selected year inside the launched [AlertDialog].  This value
   /// gets updated as soon as the user selects a new value.  It only gets sent
-  /// to [SavedAppSettingsNot] if the users selects the OK button.
+  /// to [AppSettingsNot] if the users selects the OK button.
   DateTime currentYear = DateTime.now();
 
   @override
   void initState() {
     super.initState();
-    int? potentialSavedYear = context
-        .read<SavedAppSettingsNot>()
-        .value
-        ?.defaultYear;
+    int? potentialSavedYear = context.read<AppSettingsNot>().value?.defaultYear;
     if (potentialSavedYear != null) {
       currentYear = DateTime(potentialSavedYear);
     }
@@ -826,7 +1047,7 @@ class _YearPickerTileState extends State<YearPickerTile> {
       actions: [
         TextButton(
           onPressed: () {
-            context.read<SavedAppSettingsNot>().updateYear(currentYear.year);
+            context.read<AppSettingsNot>().updateYear(currentYear.year);
             Navigator.of(context).pop<bool>(true);
           },
           child: const Text('Ok'),
@@ -839,22 +1060,6 @@ class _YearPickerTileState extends State<YearPickerTile> {
     );
   }
 }
-
-// @JS('Object') extension type JSObjectClass._(JSObject _) implements JSObject
-// { external static JSArray<JSString> keys(JSObject object); }
-
-// List<String> inspectObject(JSObject someJsObject) { // Get the keys as a
-//   JavaScript Array of JS Strings final JSArray<JSString> jsKeys =
-//   JSObjectClass.keys(someJsObject);
-
-//   // Convert it cleanly to a standard Dart List<String> to view or loop over
-//   final List<String> dartKeys = jsKeys.toDart .map((jsStr) => jsStr.toDart)
-//       .toList();
-
-//   // Now you can safely use it like a regular list:
-
-//   return dartKeys;
-// }
 
 typedef C<T> = Consumer<T>;
 typedef S<A, S> = Selector<A, S>;
@@ -949,7 +1154,7 @@ extension Vector4ToColor on Vector4 {
 
 /// Extension that provides two simple methods to make quick HSL-based
 /// conversios to colors.
-/// 
+///
 /// Since [Color] is immutable, these technically create new objects based on
 /// the this one with the changes described.
 extension ColorManipulations on Color {
@@ -1164,14 +1369,14 @@ enum CoordinateAxis(
   Vector3 get normalVector => Vector3(xValue, yValue, zValue);
 }
 
-/// {@template _SectionHeading}
-/// 
+/// {@template SectionHeading}
+///
 /// Simple widget that wraps a [Text] that is formatted as a heading for the
 /// informational pop up.
-/// 
+///
 /// {@endtemplate}
 class SectionHeading extends StatelessWidget {
-  /// {@macro _SectionHeading}
+  /// {@macro SectionHeading}
   const SectionHeading(this.text, {super.key, this.spaceBefore = true});
 
   final String text;
@@ -1188,15 +1393,14 @@ class SectionHeading extends StatelessWidget {
   }
 }
 
-/// {@template _BodyParagraph}
-/// 
+/// {@template BodyParagraph}
+///
 /// Simple widget that wraps a [Text] that is formatted as body text for the
 /// informational pop up.
-/// 
+///
 /// {@endtemplate}
 class BodyParagraph extends StatelessWidget {
-  
-  /// {@macro _BodyParagraph}
+  /// {@macro BodyParagraph}
   const BodyParagraph(this.text, {super.key, this.spaceAfter = false});
 
   final String text;
@@ -1208,5 +1412,511 @@ class BodyParagraph extends StatelessWidget {
       padding: spaceAfter ? const EdgeInsets.only(bottom: 12) : EdgeInsets.zero,
       child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
     );
+  }
+}
+
+/// {@template BulletList}
+///
+/// Simple widget that creates a bulleted list by creating a [Column] of [Row]
+/// objects with each containing an [Icon] and a [BodyParagraph].
+///
+/// {@endtemplate}
+class BulletedList extends StatelessWidget {
+  /// {@macro BulletList}
+  const BulletedList({
+    super.key,
+    required this.items,
+    this.icon,
+    this.bulletColor,
+    this.itemSpacing = 8.0,
+  });
+  final List<String> items;
+  final IconData? icon;
+  final Color? bulletColor;
+  final double itemSpacing;
+
+  @override
+  Widget build(BuildContext context) {
+    final defaultColor = bulletColor ?? Theme.of(context).colorScheme.primary;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: items.map((text) {
+        return Padding(
+          padding: EdgeInsets.only(bottom: itemSpacing),
+          child: Row(
+            crossAxisAlignment:
+                CrossAxisAlignment.start, // Aligns bullet to top line
+            children: [
+              // 1. The Bullet (either a custom Icon or a clean circular dot)
+              Padding(
+                padding: const EdgeInsets.only(top: 6.0, right: 10.0),
+                child: icon != null
+                    ? Icon(icon, size: 16, color: defaultColor)
+                    : Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: defaultColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+              ),
+              // 2. Your existing BodyParagraph wrapped in Expanded
+              Expanded(child: BodyParagraph(text)),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+}
+
+/// Convenionce method to create a good-looking string to use as the chart page
+/// title from a set of coordinates.
+String formatCoordinates(
+  double latitude,
+  double longitude, {
+  int decimals = 6,
+}) {
+  final latDir = latitude >= 0 ? 'N' : 'S';
+  final lngDir = longitude >= 0 ? 'E' : 'W';
+
+  final formattedLat = latitude.abs().toStringAsFixed(decimals);
+  final formattedLng = longitude.abs().toStringAsFixed(decimals);
+
+  return '$formattedLat°$latDir, $formattedLng°$lngDir';
+}
+
+/// Convenience method to call [formatCoordinates] from a [LatLng] object
+String formatLatLng(LatLng latLng) =>
+    formatCoordinates(latLng.latitude, latLng.longitude);
+
+/// {@template PlaceType}
+///
+/// enum used to define the "smallest" level of granularity that a user wants to
+/// see when selecting locations.  coordinates are the most accurate, but are
+/// not very helpful to read.  Similar, addresses can be handy, especially when
+/// typing them in to the search bar, but sometimes, a user wants to be able to
+/// click the map and just get a city back instead of a long and detailed
+/// address string, most of which means nothing to them.
+///
+/// {@endtemplate}
+enum PlaceType {
+  coordinates(),
+  address(),
+  locality();
+
+  /// {@macro PlaceType}
+  const PlaceType();
+
+  /// method that encodes the logic around whether a current location is still
+  /// acceptable when the user sets a new value for [PlaceType].  For instance,
+  /// if the setting was previously [PlaceType.coordinates], the user might have
+  /// a default location that is just a set of coordinates.  If they then change
+  /// this setting to [PlaceType.locality], that location would no longer be
+  /// acceptable.  If, however, the opposite happened and they had a city as
+  /// their default location and then changed the setting to
+  /// [PlaceType.coordinates], there is no problem.   Calling something like
+  /// currentLocation.placeType.accepts(newPlaceType) will result in a bool that
+  /// describes the above.  False means the location needs to change.
+  bool accepts(PlaceType newPlaceType) {
+    switch (newPlaceType) {
+      case PlaceType.coordinates:
+        return true;
+      case PlaceType.address:
+        return this == PlaceType.address || this == PlaceType.locality;
+      case PlaceType.locality:
+        return this == PlaceType.locality;
+    }
+  }
+}
+
+/// {@template GoogleMapsPageHelpers}
+///
+/// Helper class designed for [_LocationSelectionBodyState] that holds most of
+/// the map- and search-related functions.
+///
+/// Functions extracted to this object for code readability.
+///
+/// The [GoogleMapController] is automatically instantiated by the [GoolgeMap]
+/// widget when it is built, but that controller is then passed here to be used.
+/// This object is responsible for disposing of that controller, which is does
+/// in [dispose].  Since this objet is NOT a widget, its [dispose] function is
+/// called in [_LocationSelectionBodyState.dispose].
+///
+/// {@endtemplate}
+class GoogleMapsPageHelpers {
+  /// {@macro GoogleMapsPageHelpers}
+  GoogleMapsPageHelpers();
+
+  /// Controller created by the [GoogleMap] widget
+  GoogleMapController? mapController;
+
+  /// Method to dispose of [mapController].  This is called by
+  /// [_LocationSelectionBodyState.dispose].
+  void dispose() {
+    mapController?.dispose();
+  }
+
+  // Make sure that is only accessed after the app's main() is completed
+  // because, as a web app, the Google Maps JS script in web/index.html must
+  // already be run before trying to instantiate AutoCompleteService here.  The
+  // only time this might be a problem is if this field was defined as static or
+  // this class was instatiated at the app's top level.  In either of those
+  // cases, Dart loads those lazily as soon as it begins running the app.  At
+  // that point, it is a race condition or similar whether the JS script has run
+  // or not.
+  final gmaps_places.AutocompleteService _service =
+      gmaps_places.AutocompleteService();
+
+  /// Pans the map visual inside [GoogleMap] to a given latitude and longitude
+  Future<void> moveMapTo(LatLng position) async {
+    double currentZoomeLevel = await mapController?.getZoomLevel() ?? 0;
+    mapController?.animateCamera(
+      CameraUpdate.newCameraPosition(
+        CameraPosition(target: position, zoom: currentZoomeLevel),
+      ),
+    );
+  }
+
+  /// Given the string in the search bar, fetches a list of autocomplete
+  /// suggestions from the Google service.
+  Future<List<Map<String, String>>?> getAutocompleteSuggestions({
+    required String input,
+    required NamedLatLng currentPosition,
+  }) async {
+    if (input.trim().isEmpty) {
+      return null;
+    }
+
+    try {
+      // 2. Set up the request
+      final request = gmaps_places.AutocompletionRequest()..input = input;
+      final gmaps.LatLng centerLatLng = gmaps.LatLng(
+        currentPosition.latLng.latitude,
+        currentPosition.latLng.longitude,
+      );
+      if (mapController != null) {
+        LatLngBounds visibleRegion = await mapController!.getVisibleRegion();
+        LatLng farLeft =
+            visibleRegion.southwest; // Bottom-left or far-left corner
+        LatLng farRight =
+            visibleRegion.northeast; // Top-right or far-right corner
+
+        double distanceInMeters = Geolocator.distanceBetween(
+          farLeft.latitude,
+          farLeft.longitude,
+          farLeft
+              .latitude, // Keep latitude constant to measure horizontal width
+          farRight.longitude,
+        );
+
+        request.locationBias = gmaps.CircleLiteral(
+          center: centerLatLng,
+          radius: distanceInMeters, // 50,000 meters = 50 km (approx. the size of Atlantic County and surroundings)
+        );
+      }
+
+      // 3. THE MAGIC FIX: If the input is a 5-digit number, force it to search
+      //    cities/regions.
+      if (RegExp(r'^\d{5}$').hasMatch(input.trim())) {
+        request.types = ['(regions)'];
+      }
+
+      // 4. Await the modern Promise! getPlacePredictions now returns a
+      // JSPromise that resolves to an AutocompleteResponse
+      final gmaps_places.AutocompleteResponse response =
+          // await (service.getPlacePredictions(request) as JSPromise).toDart;
+          await _service.getPlacePredictions(request);
+
+      // If no response or no predictions, return empty list
+      if (response.predictions.isEmpty) {
+        return [];
+      }
+
+      final List<Map<String, String>> results = [];
+
+      // 6. Loop through and extract what TypeAheadField needs
+      for (final p in response.predictions) {
+        results.add({'description': p.description, 'place_id': p.placeId});
+      }
+
+      return results;
+    } catch (e) {
+      // Catch network errors or API quota limits silently so the UI doesn't
+      // crash
+      if (kDebugMode) {
+        print('Error fetching autocomplete suggestions: $e');
+      }
+      return [];
+    }
+  }
+
+  /// Utility method to convert [placeId] from google autocomplete service to
+  /// latitude and longitude
+  static Future<LatLng?> getLatLngFromPlaceId(String placeId) async {
+    if (kDebugMode) {
+      print(
+        'starting _getLatLngFromPlaceId.  placeId: $placeId.  This is only ever called from TypeAheadField.onSelected',
+      );
+    }
+
+    try {
+      // Set up the API call.  You first instantiate the [gmaps_places.Place]
+      // using [gmaps_places.PlaceOptions] to define the placeID.  Then, execute
+      // the API call to actually fetch the information we want using
+      // [gmaps_places.FetchFieldsRequest] and then
+      // [gmaps_places.Place.fetchFields].  In this case, we want the location
+      // field.
+      final gmaps_places.PlaceOptions placeOptions = gmaps_places.PlaceOptions()
+        ..id = placeId;
+      final gmaps_places.Place place = gmaps_places.Place(placeOptions);
+      final gmaps_places.FetchFieldsRequest fieldsRequest =
+          gmaps_places.FetchFieldsRequest()..fields = ['location'];
+      final JSAny? jsPromise = place.fetchFields(fieldsRequest);
+
+      // Now that we have the promise of a response, we await it to get the
+      // actual response. Then, since we know the response will be the
+      // equivalent of a Dart Map, we use dartify() to convert the response to a
+      // Dart [Map].  Keep in mind, we are manipulating the direct API response.
+      // That response has one field that we care about, 'place'.  That holds
+      // the actual Place object that was returned by the API.  Keep in mind,
+      // though, that this Place object ONLY has the location property since
+      // that was the only property we asked for. Instead of dartify(), we could
+      // instead use the .hasProperty method for the JS Interop, but that does
+      // not actually seem better.
+      if (jsPromise != null) {
+        // 4. Await the JS Promise conversion into a usable Dart response
+        final JSAny? jsResponseAny = await (jsPromise as JSPromise).toDart;
+        if (jsResponseAny == null) {
+          if (kDebugMode) {
+            print('inside _getLatLngFromPlaceId, jsResponseAny == null');
+          }
+          return null;
+        } else {
+          final dynamic dartResponse = jsResponseAny.dartify();
+          if (dartResponse is Map && dartResponse.containsKey('place')) {
+            final JSAny? dartPlaceAny = dartResponse['place'];
+            if (dartPlaceAny == null) {
+              if (kDebugMode) {
+                print('dartPlaceAny is null');
+              }
+              return null;
+              // I should actually do something here.  Why would it return null?
+              // If there is a legitimate reason, I need to accomodate that in
+              // the app.
+            } else {
+              final JSObject placeJSObject = dartPlaceAny as JSObject;
+              final gmaps_places.Place placeGoogleObject =
+                  placeJSObject as gmaps_places.Place;
+
+              // Now that the response is a [gmaps_places.Place] object, we can
+              // simply refer to its location property with a strongly typed
+              // getter.  The only type safety issue is to handle nulls.
+              if (placeGoogleObject.location != null) {
+                // Because resolvedPlace.location is a LegacyJavaScriptObject,
+                // we treat it as a JSObject, although we know that it is a
+                // LatLng.(_JSObject_)
+                final JSObject locationObj =
+                    placeGoogleObject.location! as JSObject;
+
+                // Since we know that locationObj is actually a
+                // LatLng.(_JSObject_), we know we can use these getter methods
+                // to get the coordinates.
+                final JSNumber jsLat = locationObj.callMethod('lat'.toJS);
+                final JSNumber jsLng = locationObj.callMethod('lng'.toJS);
+
+                if (kDebugMode) {
+                  print(
+                    'inside _getLatLngFromPlaceId, placeGoogleObject.location worked...about to return LatLng',
+                  );
+                }
+                return LatLng(jsLat.toDartDouble, jsLng.toDartDouble);
+              } else {
+                if (kDebugMode) {
+                  print('placeGoogleObject did not work');
+                }
+              }
+            }
+          } else {
+            if (dartResponse is Map) {
+              if (kDebugMode) {
+                print('dartPlace is Map: true');
+              }
+              if (kDebugMode) {
+                print(
+                  'dartPlace.containsKey('
+                  'place'
+                  '): ${dartResponse.containsKey('place')}',
+                );
+              }
+              if (kDebugMode) {
+                print('dartPlace.keys.toList(): ${dartResponse.keys.toList()}');
+              }
+            } else {
+              if (kDebugMode) {
+                print('dartPlace is Map: false');
+              }
+            }
+          }
+        }
+      } else {
+        if (kDebugMode) {
+          print('inside _getLatLngFromPlaceId, jsPromise == null');
+        }
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print("Error fetching modern place coordinates: $e");
+      }
+    }
+    if (kDebugMode) {
+      print('about to leave _getLatLngFromPlaceId');
+    }
+    return null;
+  }
+
+  /// Utility method to convert a [LatLng] to an actual address, [NamedLatLng]
+  static Future<NamedLatLng> getNamedLatLngFromLatLng(
+    LatLng position,
+    PlaceType placeTypeFilter,
+  ) async {
+    if (kDebugMode) {
+      print(
+        'starting getNamedLatLngFromLatLng.  position.latitude: '
+        '${position.latitude},   position.longitude: ${position.longitude}.  '
+        'This is called from GoogleMaps.onTap among other places.',
+      );
+    }
+    try {
+      final gmaps_geo.Geocoder geocoder = gmaps_geo.Geocoder();
+
+      final gmaps.LatLng latLng = gmaps.LatLng(
+        position.latitude,
+        position.longitude,
+      );
+
+      final gmaps_geo.GeocoderRequest request = gmaps_geo.GeocoderRequest()
+        ..location = latLng;
+
+      final Future<gmaps_geo.GeocoderResponse> jsPromise = geocoder.geocode(
+        request,
+      );
+
+      final gmaps_geo.GeocoderResponse jsResponseAny = await jsPromise;
+
+      final dynamic dartResponse = jsResponseAny.dartify();
+
+      if (dartResponse is Map && dartResponse.containsKey('results')) {
+        final dynamic resultsList = dartResponse['results'];
+        if (resultsList is List && resultsList.isNotEmpty) {
+          switch (placeTypeFilter) {
+            case PlaceType.address:
+              final Object? streetResult = resultsList.firstWhereOrNull((r) {
+                if (r is Map && r['types'] is List) {
+                  final List types = r['types'] as List;
+                  return types.contains('street_address') ||
+                      types.contains('route');
+                } else {
+                  return false;
+                }
+              });
+
+              if (streetResult != null) {
+                if (streetResult is Map &&
+                    streetResult.containsKey('formatted_address') &&
+                    streetResult.containsKey('geometry') &&
+                    streetResult['geometry'].containsKey('location')) {
+                  final NamedLatLng result = NamedLatLng.fromJSLocation(
+                    name: streetResult['formatted_address'].toString(),
+                    jsLocation: streetResult['geometry']['location'],
+                    placeType: PlaceType.address,
+                  );
+                  return result;
+                }
+              }
+
+            case PlaceType.locality:
+              if (kDebugMode) {
+                print('about to look through results for a locality type');
+                print('resultsList: $resultsList');
+              }
+
+              const List<String> cityLevelTypes = [
+                'locality',
+                'administrative_area_level_3',
+                'postal_code',
+                'sublocality',
+                'neighborhood',
+                'administrative_area_level_2',
+              ];
+
+              Object? cityResult;
+              for (final String targetType in cityLevelTypes) {
+                cityResult = resultsList.firstWhereOrNull((r) {
+                  if (r is Map && r['types'] is List) {
+                    return (r['types'] as List).contains(targetType);
+                  }
+                  return false;
+                });
+                if (cityResult != null) break;
+              }
+
+              print('found this: cityResult: $cityResult');
+
+              if (cityResult != null) {
+                if (cityResult is Map &&
+                    cityResult.containsKey('formatted_address') &&
+                    cityResult.containsKey('geometry') &&
+                    cityResult['geometry'].containsKey('location')) {
+                  if (kDebugMode) {
+                    print('cityResult[\'types\']: ${cityResult['types']}');
+                    print(
+                      'cityResult[\'formatted_address\']: ${cityResult['formatted_address']}',
+                    );
+                    print(
+                      'cityResult[\'geometry\'][\'location\']: ${cityResult['geometry']['location']}',
+                    );
+                    print(
+                      'cityResult[\'formatted_address\']: ${cityResult['formatted_address']}',
+                    );
+                  }
+                  final NamedLatLng result = NamedLatLng.fromJSLocation(
+                    name: cityResult['formatted_address'].toString(),
+                    jsLocation: cityResult['geometry']['location'],
+                    placeType: PlaceType.locality,
+                  );
+                  if (kDebugMode) {
+                    print('result: $result');
+                  }
+                  return result;
+                }
+              }
+
+              // final Object? nonPlusCodeResult =
+              //   resultsList.firstWhereOrNull(( r, ) { if (r is Map &&
+              // r['types'] is List) { return !(r['types'] as
+              //   List).contains('plus_code'); } return false; }); if
+              //     (nonPlusCodeResult is Map &&
+              //   nonPlusCodeResult.containsKey('formatted_address') &&
+              //   nonPlusCodeResult.containsKey('geometry') &&
+              // nonPlusCodeResult['geometry'].containsKey('location')) { final
+              // NamedLatLng result = NamedLatLng.fromJSLocation( name:
+              //     nonPlusCodeResult['formatted_address'].toString(),
+              //     jsLocation: nonPlusCodeResult['geometry']['location'], );
+              //     return result; }
+              break;
+
+            case PlaceType.coordinates:
+              break;
+          }
+        }
+      }
+    } catch (e) {
+      print(e);
+    }
+    final NamedLatLng result = NamedLatLng.fromUnnamedLatLng(latLng: position);
+    return result;
   }
 }

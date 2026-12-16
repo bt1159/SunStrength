@@ -293,7 +293,7 @@ class _GlobeVizHolderState extends State<GlobeVizHolder> {
 
   @override
   Widget build(BuildContext context) {
-    return Selector<SavedAppSettingsNot, NamedColorMap?>(
+    return Selector<AppSettingsNot, NamedColorMap?>(
       selector: (_, savedAppSettingsNotifier) =>
           savedAppSettingsNotifier.value?.colorScheme,
       shouldRebuild: (previous, next) => previous?.$1 != next?.$1,
@@ -413,7 +413,7 @@ class GlobeVizToolTip extends StatelessWidget {
                     color: Colors.black.withValues(alpha: 0.65),
                     borderRadius: BorderRadius.circular(4),
                   ),
-                  child: Selector<SavedAppSettingsNot, bool>(
+                  child: Selector<AppSettingsNot, bool>(
                     selector: (_, savedSettingsNotifier) =>
                         savedSettingsNotifier.value?.twelveHour ?? true,
                     builder: (_, twelveHour, _) => Stack(

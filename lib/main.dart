@@ -6,23 +6,29 @@ import 'models/main_notifiers.dart';
 import 'screens/chart_route.dart';
 import 'screens/location_selection_route.dart';
 
-late final SavedAppSettingsNot savedSettings;
+late final AppSettingsNot savedSettings;
+
+void printIfkDebugModeSet() =>
+    kDebugMode ? print('Just set kDebugMode to true') : null;
 
 void main() {
-  print('running main()');
+  printIfkDebugModeSet();
+  if (kDebugMode) {
+    print('running main()');
+  }
 
   // I don't remember the details, but this has to happen before initializing
   // SavedAppSettingsNot(), and this  is, however, the earliest possible time to
   // initialize SavedAppSettingsNot().
   WidgetsFlutterBinding.ensureInitialized();
-  savedSettings = SavedAppSettingsNot();
+  savedSettings = AppSettingsNot();
   runApp(const MyApp());
 }
 
 /// {@template MyApp}
 ///
 /// Foundational (and first) [Widget] of the entire app that instatiates and
-/// exposes [SavedAppSettingsNot] and [ChartSettingsNot] and creates the
+/// exposes [AppSettingsNot] and [ChartSettingsNot] and creates the
 /// [MaterialApp]
 ///
 /// {@endtemplate}
@@ -37,36 +43,60 @@ class MyApp extends StatelessWidget {
     }
     return MultiProvider(
       providers: [
-        CNP<SavedAppSettingsNot>.value(value: savedSettings),
-        CNPP<SavedAppSettingsNot, ChartSettingsNot>(
+        CNP<AppSettingsNot>.value(value: savedSettings),
+        CNPP<AppSettingsNot, ChartSettingsNot>(
           create: (_) => ChartSettingsNot(),
           update: (_, savedLocationNotifier, previous) {
+            if (kDebugMode) {
+              print('Starting CNPP ChartSettings update');
+            }
             if (previous == null) {
               throw 'previous CurrentChartSettingsNotifier is null';
             }
 
             // If the saved settings were not loaded last time this was updated
-            // and now they are initialized and now it is not null, then make
-            // the current chart location & year match the defaults
+            // AND now they have been, then update the chart settings' location
+            // and year with the saved defaults and set savedChartSettingsLoaded
+            // to true.
             if (!previous.savedChartSettingsLoaded &&
-                savedLocationNotifier.isInitialized &&
-                savedLocationNotifier.value != null) {
+                savedLocationNotifier.isInitialized) {
+              if (kDebugMode) {
+                print(
+                  'In CNPP ChartSettings update, previous '
+                  'savedChartSettingsLoaded is false and newly updated '
+                  'savedLocationNotifier.isInitialized is true.  This function '
+                  'will now proceed to call updateWithInitialSaved',
+                );
+              }
               return previous..updateWithInitialSaved(
                 newLocation: savedLocationNotifier.value?.defaultLocation,
                 newYear: savedLocationNotifier.value?.defaultYear,
               );
             }
-            // The only time these two could be different is if it was already
-            // loaded previously and matched and then the user changed the year.
-            // The point to this is that the only time a user changes the
-            // default location other than the default's initial load should NOT
-            // result in a change to the current map location.
-            else if (savedLocationNotifier.value?.defaultYear !=
-                previous.value?.year) {
-              return previous..updateCurrentChartSettings(
-                newYear: savedLocationNotifier.value?.defaultYear,
+            // We are now handling updates from AppSettingsNot that are due to
+            // the user making changes during this session.  We therefore pass
+            // the entire AppSettings object to ChartSettingsNot and let it
+            // handle what to update, if anything.
+            else if (savedLocationNotifier.isInitialized) {
+              if (kDebugMode) {
+                print(
+                  'In CNPP ChartSettings update, it is NOT updating for '
+                  'initial load of saved settings.  Instead, since newly '
+                  'updated savedLocationNotifier.isInitialized is true, '
+                  'passing the entire AppSettings to '
+                  'ChartSettings.updateFromAppSettings',
+                );
+              }
+              return previous..updateFromAppSettings(
+                appSettings: savedLocationNotifier.value!,
               );
             } else {
+              if (kDebugMode) {
+                print(
+                  'Since newly updated savedLocationNotifier.isInitialized is '
+                  'false, no update will occur from here',
+                );
+              }
               return previous;
             }
           },
@@ -91,8 +121,8 @@ class MyApp extends StatelessWidget {
   }
 }
 
-/// {@template InitScreen} 
-/// 
+/// {@template InitScreen}
+///
 /// The app's [MaterialApp.body] app that chooses what to serve as the top-most
 /// app according to the following:
 /// * If either of the two settings notifiers has not yet finished loading the
@@ -101,7 +131,7 @@ class MyApp extends StatelessWidget {
 ///   the [LocationSelectionRoute].
 /// * If the settings are loaded and a default location was saved, it returns
 ///   the [ChartPageRoute].
-/// 
+///
 /// Once the settings are loaded and a decision is made about whether there is a
 /// saved location, that logic will never be checked again.  This is enforced
 /// because the [Selector2]  shouldRebuild function will only evalute to true if
@@ -118,11 +148,7 @@ class InitScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Selector2<
-      SavedAppSettingsNot,
-      ChartSettingsNot,
-      SettingsStateRecord
-    >(
+    return Selector2<AppSettingsNot, ChartSettingsNot, SettingsStateRecord>(
       selector: (_, savedSettingsNotifier, chartSettingsNot) => (
         allSettingsAreReady:
             savedSettingsNotifier.isInitialized &&

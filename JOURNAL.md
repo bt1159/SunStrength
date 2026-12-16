@@ -1,5 +1,69 @@
 # Daily log
-##2026-12-11
+# 2026-12-16
+Changing the PlaceType filter now correctly updates the saved default and the
+currently viewed location, regardless of whether they are currently the same.
+To be clear, if you have a saved default, but are now looking somehwere else,
+and if you then change that setting to be a wider hit, your current location
+will change due to broader hit, and your default will change for the same
+reason, but it will not change the chart to the default (which is correct).
+
+There is still one problem.  When you change the PlaceType filer while viewing
+the map, it does NOT change the current marker or search bar text.
+
+I have been work a lot on this whole issue of how to handle changing the setting
+while in the location selection route.  It is now fixed.  From now on, while you
+are in the location selection route, it will remember the actual place you
+clicked.  So, if you change the setting to city, it will move the marker and the
+update the label accordingly.  But, if you change the setting to coordinates
+while still on the page, it will change the marker and label back to where you
+actually clicked.  You can do this back and forth forever until you go to the
+chart route.  At that point, you are locked into the location that you saved.
+If you allow narrower locations, it will keep the same saved location.
+
+## 2026-12-15
+Working on finishing the whole idea of selecing a min resolution to locations.
+Right now, I have decided that NamedLatLng should also include the PlaceType.
+That way, it gets saved to ChartSettings and SavedAppSettings notifiers.  Also,
+that way, if the user changed the setting, I can fire a method (that I still
+need to build) to convert the location.
+
+I still need to adjust how searches are handled.  Currently, all search results
+are returned.  In other words, currently, you could enter an address and click
+the button and see it all while your setting is locality.  That needs to change
+somehow.
+
+Fixed bug about drawer not always available in location selection route AND bug
+between that drawer and the map still being clicked.
+
+In the middle of fixing the part where changing the placetype filter should
+update the default location if it needs to.  I thought I put in the stuff it
+would need, but it doesn't seem to be working.
+
+ALSO: check one thing.  There are two overlaps between ChartSettingsNot and
+SavedAppSettingsNot: location and year.  It is set currently so that, if there
+is no location, the ChartSettingsNot value remains null when saved app settings
+are loaded.  I think that makes sense, but what happens when the user changes
+the setting for year on the first load and then selects a location?  Does that
+default THEN get used?  OR, if there already was a year somehow and then the
+location becomes non-null.  Does the year get used?
+
+## 2026-12-14
+Fixed hit test problem between GoogleMap widget and dialog box.  Took a bit of
+work since GoogleMap is not a traditional widget.
+
+Added MapInteractivityNot value notifier to help with the above.
+
+Wrote acceptable text for the initial dialog box for user's first visit.
+
+Won't display plus codes any more.  Currently, only displays street address.
+Need two more things: move marker to the "correct" LatLng for that address AND
+setting to toggle between towns, street addresses, and coordinates.
+
+Ok, settings for PlaceType are built and work with the Drawer, but doesn't
+currently impact the map search at all.  Also, I need some sort of functionality
+so that changing the radio button changes the default location, if it needs to.
+
+## 2026-12-11
 Why did I need this API key for google maps stuff?
 "AIzaSyA4jGoTQ5Gn_zW5xuXeMmb5BdYlAWG8_Bs"
 
@@ -8,10 +72,6 @@ have now done a lot in location_selection_route.
 
 Here are the key things I still want to do:
 ### location_selection_route
-- Write the pop up info. text
-- Fix the hit behavior problems between the pop up and the Google Map.  (i.e.,
-  scrolling the dialog box scrolls the map, clicking outside the dialog box
-  closes it but then also adds a marker).
 - When there is a leading icon in the appbar, I think it overwrites the drawer.
   That's weird.  Should there even be a drawer?  Maybe there actually isn't.
   Need to investigate.

@@ -62,7 +62,7 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
   /// Method that updates the current chart settings when the saved settings are
   /// first loaded.  Any time that the saved settings are updated after the
   /// initial load gets ignored by this method.
-  /// 
+  ///
   /// Since location is the most critical part of the chart settings,
   /// [ChartSettings] cannot be created with a null value, and unlike
   /// [ChartSettings.year], no default can be used if a user doesn't select one.
@@ -80,9 +80,28 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
   /// The chart route, however, will have the ability to quickly
   /// toggle these back.
   void updateWithInitialSaved({NamedLatLng? newLocation, int? newYear}) {
+    if (h.kDebugMode) {
+      print('In ChartSettingsNot, beginning updateWithInitialSaved');
+    }
     if (savedChartSettingsLoaded) return;
+    if (h.kDebugMode) {
+      print(
+        'In ChartSettingsNot.updateWithInitialSaved, savedChartSettingsLoaded '
+        'is false, so proceeding with update',
+      );
+    }
     if (newLocation == null) {
       value = null;
+      if (h.kDebugMode) {
+        print(
+          'In ChartSettingsNot.updateWithInitialSaved, newLocation passed to '
+          'this function is null.  Value for ChartSettingsNot has therefore '
+          'been set to null.  This method will now update '
+          'savedChartSettingsLoaded to true and return.  Note, newYear was '
+          '$newYear.  If that was not null, it will be ignored since '
+          'newLocation was null',
+        );
+      }
     } else {
       final newTZ = getTZFromLatLng(newLocation);
       newYear ??= tz.TZDateTime.now(tz.UTC).year;
@@ -92,6 +111,14 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
         timeZone: newTZ,
       );
       value = newValue;
+      if (h.kDebugMode) {
+        print(
+          'In ChartSettingsNot.updateWithInitialSaved, newLocation passed '
+          'to this function is NOT null.  ChartSettingsNot.value has been '
+          'updated to: $value and savedChartSettingsLoaded will be updated to '
+          'true',
+        );
+      }
     }
     savedChartSettingsLoaded = true;
     if (h.kDebugMode) {
@@ -101,46 +128,187 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
     }
   }
 
-  /// Primary method used to update the chart's values through a single app
+  /// Primary method used to update the chart's settings during a single app
   /// session.  In general, the user does something to indicate that they want
   /// to change the display (e.g., click a button), that widget calls this
   /// function, this function updates [value] accordingly, which triggers
   /// [notifyListeners].  That, in turn, triggers the app elsewhere to re-run
-  /// the calculations and update the chart/displays.
+  /// the calculations and/or update the chart/displays.
+  ///
+  /// This notifier stores all settings that the charts and visuals need.  Some
+  /// of these settings can have temporary, session-specific values that are
+  /// different from the saved, default values.  defaultLocation, for instance,
+  /// is saved in [AppSettingsNot] so that, when the user opens the app, it
+  /// loads the data for that location.  The user can then change the location
+  /// they are viewing at that moment without changing the saved default
+  /// setting.  That means that the value in [ChartSettingsNot] for location can
+  /// be different than the location in [AppSettingsNot], by design.  Other
+  /// settings, however, are always be kept in-sync.
+  ///
+  /// This logic is handled inside the [CNPP] for [ChartSettingsNot].
+  /// Speficially, it is handled in the [CNPP.update] function.
+  /// Some settings have temporary values stored here that are session-specific
+  /// and default values saved in [AppSettingsNot] by design.  For some of them,
+  /// they can have different values, such as temporarily viewing the data for a
+  /// location that is NOT your default location.  For others, they should never
+  /// be different, such as your 12-hour/24-hour clock display preference.  That
+  /// logic is maintained whenever that setting is changed. In other words, in
+  /// the button that changes the 12-hour/24-hour preference, it updates that
+  /// setting here as well as in SavedAppSettings.
   void updateCurrentChartSettings({
     NamedLatLng? newLocation,
     int? newYear,
     tz.Location? newTimeZone,
   }) {
+    if (h.kDebugMode) {
+      print('In ChartSettingsNot, beginning updateCurrentChartSettings()');
+    }
     if (newLocation == null && newYear == null && newTimeZone == null) {
-      // If all inputs are null, do nothing.  This should not actually happen.
+      if (h.kDebugMode) {
+        print(
+          'In ChartSettingsNot.updateCurrentChartSettings, about to return '
+          'without doing anything because all passes values are null.',
+        );
+      }
+      // If all inputs are null, do nothing.  This should not actually happen
+      // because this method should only get called where there is actually an
+      // update to make.
       return;
     } else if (newLocation == value?.location &&
         newYear == value?.year &&
         newTimeZone == value?.timeZone) {
+      if (h.kDebugMode) {
+        print(
+          'In ChartSettingsNot.updateCurrentChartSettings, about to return '
+          'without doing anything since the passed values all match the '
+          'current values',
+        );
+      }
       // This is the escape meaning that no change is actually needed
       return;
     } else {
-      if (newLocation != null) {
-        newTimeZone ??= getTZFromLatLng(newLocation);
-      } else {
-        newTimeZone ??= value?.timeZone;
+      if (h.kDebugMode) {
+        print(
+          'In ChartSettingsNot.updateCurrentChartSettings, an update is needed '
+          'since at least one of the passed values is NOT null and IS '
+          'DIFFERENT from the previous values',
+        );
       }
 
+      newTimeZone ??= newLocation != null
+          ? getTZFromLatLng(newLocation)
+          : value?.timeZone;
+
       newLocation ??= value?.location;
+      if (newLocation == null) {
+        if (h.kDebugMode) {
+          print(
+            'In ChartSettingsNot.updateCurrentChartSettings, newLocation AND '
+            'value are both null.  This function will now return becuase a '
+            'ChartSettings object requires a non-null location.  If the user '
+            'is only updating default year and/or timezone, this function can '
+            'use the existing location, but since ChartSettingsNot.value is '
+            'also null, that is not possible.',
+          );
+        }
+        return;
+      }
+      if (h.kDebugMode) {
+        print(
+          'In ChartSettingsNot.updateCurrentChartSettings, can now confirm '
+          'that either newLocation is not null or ChartSettingsNot.value is '
+          'not null (the latter means that value.location is also not null).  '
+          'This all means that this method will now proceed with actually '
+          'updating value.',
+        );
+      }
       newYear ??= value?.year ?? tz.TZDateTime.now(tz.UTC).year;
 
       final ChartSettings newSettings = ChartSettings(
-        location: newLocation!,
+        location: newLocation,
         year: newYear,
         timeZone: newTimeZone!,
       );
       value = newSettings;
 
+      if (h.kDebugMode) {
+        print(
+          'CurrentChartSettingsNotifier just updated via '
+          'updateCurrentChartSettings, new value: $value',
+        );
+      }
+    }
+  }
+
+  /// Update [value.timeZone]
+  void updateCurrentTimeZome({required tz.Location newTimeZone}) {
+    if (value == null || newTimeZone == value?.timeZone) return;
+    final ChartSettings newSettings = ChartSettings(
+      location: value!.location,
+      year: value!.year,
+      timeZone: newTimeZone,
+    );
+    value = newSettings;
+  }
+
+  /// Update [value.newYear]
+  void updateCurrentYear({required int newYear}) {
+    if (value == null || newYear == value?.year) return;
+    final ChartSettings newSettings = ChartSettings(
+      location: value!.location,
+      year: newYear,
+      timeZone: value!.timeZone,
+    );
+    value = newSettings;
+  }
+
+  /// Update from [SyncedSettings]
+  void updateFromSyncedSettings({required SyncedSettings settingsToSync}) {
+    if (value == null) return;
+    if (!value!.syncRequired(settingsToSync: settingsToSync)) return;
+    value = ChartSettings.updateWithSyncedSettings(
+      original: value!,
+      settingsToSync: settingsToSync,
+    );
+  }
+
+  /// Update from [AppSettings]
+  void updateFromAppSettings({required AppSettings appSettings}) {
+    if (h.kDebugMode) {
+      print('Starting ChartSettingsNot.updateFromAppSettings');
+    }
+    if (value == null) return;
+    if (h.kDebugMode) {
       print(
-        'CurrentChartSettingsNotifier just updated via updateCurrentChartSettings',
+        'In ChartSettingsNot.updateFromAppSettings, found that value is not '
+        'null',
       );
     }
+    final SyncedSettings? settingsToSync = appSettings.settingsToSync();
+    if (settingsToSync == null) return;
+    if (h.kDebugMode) {
+      print(
+        'In ChartSettingsNot.updateFromAppSettings, found that settingsToSync '
+        'is not null.  About to overwrite value with new ChartSettings made '
+        'from SyncedSettings',
+      );
+    }
+    value = ChartSettings.updateWithSyncedSettings(
+      original: value!,
+      settingsToSync: settingsToSync,
+    );
+  }
+
+  /// Consider new [PlaceType] filter and whether a new location is required
+  Future<void> considerNewPlaceTypeFilter(PlaceType newPlaceType) async {
+    if (value == null) return;
+    if (value!.location.placeType.accepts(newPlaceType)) return;
+    final NamedLatLng newLocation =
+        await GoogleMapsPageHelpers.getNamedLatLngFromLatLng(
+          value!.location.latLng,
+          newPlaceType,
+        );
+    updateCurrentChartSettings(newLocation: newLocation);
   }
 }
 
@@ -150,7 +318,7 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
 ///
 /// This object handles the reading and writing of these defaults to
 /// wherever they are stored between app sessions.  That means that
-/// [SavedAppSettingsNot] must be loaded as soon as the app is loaded, so that
+/// [AppSettingsNot] must be loaded as soon as the app is loaded, so that
 /// it can tell the app what to use for the user's saved settings.  From that
 /// point on, any change to the user's saved defaults are sent to this object,
 /// which then updates the saved user settings for future sessions.
@@ -167,7 +335,7 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
 /// From that point on, its [value] can be trusted.
 ///
 /// Note on updates and [notifyListeners]:
-/// [SavedAppSettingsNot] will call its [notifyListeners] any time the user's
+/// [AppSettingsNot] will call its [notifyListeners] any time the user's
 /// default settings are changed as well as when they are loaded the first time.
 /// Each widget consuming it must therefore decide when exactly this should
 /// trigger a rebuild.
@@ -180,12 +348,12 @@ class ChartSettingsNot extends ValueNotifier<ChartSettings?> {
 /// here AND the current widget settings.  Depending on how the widget is setup,
 /// this may be time when this update should trigger a rebuild.
 /// {@endtemplate}
-class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
+class AppSettingsNot extends ValueNotifier<AppSettings?> {
   /// {@macro SavedSettingsNot}
   /// Initializes with null, meaning "we don't know the state yet", but then
   /// calls [_loadSettingsFromStorage], which will load the settings, overwrite
   /// [value] and then call [notifyListeners].
-  SavedAppSettingsNot() : super(null) {
+  AppSettingsNot() : super(null) {
     if (h.kDebugMode) {
       print('Starting SavedSettingsNotifier constructor');
     }
@@ -199,14 +367,18 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
 
   /// Tracks whether [SharedPreferences] has finished loading and then been
   /// saved as [value].  When [isInitialized] is false, it means that this
-  /// [SavedAppSettingsNot] has been fully instantiated as an object, and so
+  /// [AppSettingsNot] has been fully instantiated as an object, and so
   /// therefore [value] can be referenced without throwing, but [value] does not
   /// yet actually reflect the user's saved settings since [SharedPreferences]
   /// has not yet finished loading.
   bool get isInitialized => _isInitialized;
 
-  /// Load from localStorage on boot
-  // CALLS NOTIFYLISTENERS
+  /// Load from localStorage on boot.
+  ///
+  /// This will always result is making [value] not null even if there are no
+  /// settings actually saved or an error while loading them.  To see which
+  /// fields within [value] can be null vs. having a default value, see
+  /// [AppSettings]
   Future<void> _loadSettingsFromStorage() async {
     if (h.kDebugMode) {
       print('Starting SavedSettingsNotifier._loadSettingsFromStorage');
@@ -215,11 +387,16 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       value = AppSettings.fromSaved(prefs);
       _isInitialized = true;
-      print(
-        'In SavedSettingsNotifier._loadSettingsFromStorage, just set value to new value, value: $value',
-      );
+      if (h.kDebugMode) {
+        print(
+          'In SavedSettingsNotifier._loadSettingsFromStorage, just set value to new value, value: $value',
+        );
+      }
     } catch (e) {
-      debugPrint("Error reading storage: $e");
+      if (h.kDebugMode) {
+        print("Error reading storage: $e");
+      }
+      value = AppSettings();
       _isInitialized = true;
     }
 
@@ -237,11 +414,14 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
     bool? newTwelveHour,
     int? newDefaultYear,
     NamedColorMap? newColorScheme,
+    PlaceType? newPlaceType,
   ) async {
+    print('starting AppSettingsNot.updateSettings');
     if (newDefaultLocation == null &&
         newTwelveHour == null &&
         newDefaultYear == null &&
-        newColorScheme == null) {
+        newColorScheme == null &&
+        newPlaceType == null) {
       return;
     }
     final AppSettings settings = AppSettings(
@@ -249,8 +429,14 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
       defaultYear: newDefaultYear ?? value?.defaultYear,
       twelveHour: newTwelveHour ?? value?.twelveHour,
       colorScheme: newColorScheme ?? value?.colorScheme,
+      placeType: newPlaceType ?? value?.placeType,
     );
     if (value == settings) return;
+    if (h.kDebugMode) {
+      print(
+        'In AppSettingsNot.updateSettings, new value is not equal to previous value, so proceeding with value change.',
+      );
+    }
     value = settings;
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     if (newDefaultLocation != null) {
@@ -262,6 +448,9 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
     if (newDefaultYear != null) {
       await prefs.setString('default_solar_year', newDefaultYear.toString());
     }
+    if (newPlaceType != null) {
+      await prefs.setString('placeType', newPlaceType.name);
+    }
     if (newTwelveHour != null) {
       await prefs.setString('twelveHour', newTwelveHour.toString());
     }
@@ -269,7 +458,9 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
       await prefs.setString('colorScheme', newColorScheme.$1);
     }
     if (h.kDebugMode) {
-      print('just finished saving new settings: value: $value');
+      print(
+        'In AppSettings.updateSettings, just finished saving new settings: value: $value',
+      );
     }
   }
 
@@ -278,17 +469,13 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
     final AppSettings settings = AppSettings(defaultLocation: null);
     value = settings;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('default_solar_location');
-    await prefs.remove('default_solar_timezone');
-    await prefs.remove('twelveHour');
-    await prefs.remove('default_solar_year');
-    await prefs.remove('colorScheme');
+    await prefs.clear();
     if (h.kDebugMode) {
       print('just finished clearing saved settings, value: $value');
     }
   }
 
-  /// Update location from the selection screen
+  /// Update [location] from the selection screen
   Future<void> updateLocation(NamedLatLng newLocation) async {
     print(
       'triggered updateLocation, newLocation: $newLocation, value?.defaultLocation: ${value?.defaultLocation}',
@@ -307,26 +494,28 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
       defaultYear: value?.defaultYear,
       twelveHour: value?.twelveHour,
       colorScheme: value?.colorScheme,
+      placeType: value?.placeType,
     );
     value = settings;
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString('default_solar_location', newLocation.toJSONString);
   }
 
-  /// Clear location
+  /// Clear [location]
   Future<void> clearLocation() async {
     final AppSettings settings = AppSettings(
       defaultLocation: null,
       defaultYear: value?.defaultYear,
       twelveHour: value?.twelveHour,
       colorScheme: value?.colorScheme,
+      placeType: value?.placeType,
     );
     value = settings;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('default_solar_location');
   }
 
-  /// Update twelveHour from the selection screen
+  /// Update [twelveHour] from the selection screen
   Future<void> updateTwelveHour(bool twelveHour) async {
     if (h.kDebugMode) {
       print('running updateTwelveHour with twelveHour: $twelveHour');
@@ -342,6 +531,7 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
       twelveHour: twelveHour,
       defaultYear: value?.defaultYear,
       colorScheme: value?.colorScheme,
+      placeType: value?.placeType,
     );
     print(
       'inside updateTwelveHour, previous value?.twelveHour: ${value?.twelveHour}, new settings: $settings',
@@ -351,8 +541,88 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
     await prefs.setString('twelveHour', twelveHour.toString());
   }
 
-  /// Clear twelveHour
+  /// Clear [twelveHour]
   Future<void> clearTwelveHour() async {
+    final AppSettings settings = AppSettings(
+      defaultLocation: value?.defaultLocation,
+      defaultYear: value?.defaultYear,
+      colorScheme: value?.colorScheme,
+      placeType: value?.placeType,
+    );
+    value = settings;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('twelveHour');
+  }
+
+  /// Update [placeType] from the selection screen
+  Future<void> updatePlaceType(PlaceType newPlaceType) async {
+    if (h.kDebugMode) {
+      print(
+        'starting AppSettings.updatePlaceType with newPlaceType: '
+        '$newPlaceType and value?.placeType: ${value?.placeType}',
+      );
+    }
+    if (value?.placeType == newPlaceType) {
+      return;
+    }
+    if (h.kDebugMode) {
+      print(
+        'Inside AppSettings.updatePlaceType, newPlaceType is different from '
+        'previous, so proceeding with value update',
+      );
+    }
+    final AppSettings settings;
+    final NamedLatLng? defaultLoc = value?.defaultLocation;
+    if (defaultLoc == null || defaultLoc.placeType.accepts(newPlaceType)) {
+      settings = AppSettings(
+        defaultLocation: value?.defaultLocation,
+        twelveHour: value?.twelveHour,
+        defaultYear: value?.defaultYear,
+        colorScheme: value?.colorScheme,
+        placeType: newPlaceType,
+      );
+      if (h.kDebugMode) {
+        print(
+          'In AppSettings.updatePlaceType, previous devault location is still '
+          'acceptable, so only going to update placeType.  new settings that '
+          'will be used for update: $settings',
+        );
+      }
+    } else {
+      final NamedLatLng newLocation =
+          await GoogleMapsPageHelpers.getNamedLatLngFromLatLng(
+            value!.defaultLocation!.latLng,
+            newPlaceType,
+          );
+      settings = AppSettings(
+        defaultLocation: newLocation,
+        twelveHour: value?.twelveHour,
+        defaultYear: value?.defaultYear,
+        colorScheme: value?.colorScheme,
+        placeType: newPlaceType,
+      );
+      if (h.kDebugMode) {
+        print(
+          'In AppSettings.updatePlaceType, previous devault location is no '
+          'longer acceptable, so both placeType and defaultLocation will be '
+          'updated.  new settings that will be used for update: $settings',
+        );
+      }
+    }
+    value = settings;
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString('placeType', newPlaceType.name);
+
+    if (h.kDebugMode) {
+      print(
+        'In AppSettings.updatePlaceType, value has been updated and method is '
+        'about to finish',
+      );
+    }
+  }
+
+  /// Clear [placeType]
+  Future<void> clearPlaceType() async {
     final AppSettings settings = AppSettings(
       defaultLocation: value?.defaultLocation,
       defaultYear: value?.defaultYear,
@@ -360,10 +630,10 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
     );
     value = settings;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('twelveHour');
+    await prefs.remove('placeType');
   }
 
-  /// Update year from the selection screen
+  /// Update [year] from the selection screen
   Future<void> updateYear(int newYear) async {
     if (h.kDebugMode) {
       print('running updateYear with newYear: $newYear');
@@ -379,28 +649,30 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
       twelveHour: value?.twelveHour,
       defaultYear: newYear,
       colorScheme: value?.colorScheme,
+      placeType: value?.placeType,
     );
     print(
-      'inside updateTwelveHour, previous value?.twelveHour: ${value?.twelveHour}, new settings: $settings',
+      'inside updateYear, previous value?.defaultYear: ${value?.defaultYear}, new settings: $settings',
     );
     value = settings;
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString('default_solar_year', newYear.toString());
   }
 
-  /// Clear year
+  /// Clear [year]
   Future<void> clearYear() async {
     final AppSettings settings = AppSettings(
       defaultLocation: value?.defaultLocation,
       twelveHour: value?.twelveHour,
       colorScheme: value?.colorScheme,
+      placeType: value?.placeType,
     );
     value = settings;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('default_solar_year');
   }
 
-  /// Update colorScheme
+  /// Update [colorScheme]
   Future<void> updateColorScheme(NamedColorMap newColorScheme) async {
     if (h.kDebugMode) {
       print('running updateColorScheme with newYear: $newColorScheme');
@@ -416,6 +688,7 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
       twelveHour: value?.twelveHour,
       defaultYear: value?.defaultYear,
       colorScheme: newColorScheme,
+      placeType: value?.placeType,
     );
     print(
       'inside updateColorScheme, previous value?.colorScheme.\$1: ${value?.colorScheme.$1}, new settings: $settings',
@@ -425,12 +698,13 @@ class SavedAppSettingsNot extends ValueNotifier<AppSettings?> {
     await prefs.setString('colorScheme', newColorScheme.$1);
   }
 
-  /// Clear colorScheme
+  /// Clear [colorScheme]
   Future<void> clearColorScheme() async {
     final AppSettings settings = AppSettings(
       defaultLocation: value?.defaultLocation,
       twelveHour: value?.twelveHour,
       defaultYear: value?.defaultYear,
+      placeType: value?.placeType,
     );
     value = settings;
     final prefs = await SharedPreferences.getInstance();

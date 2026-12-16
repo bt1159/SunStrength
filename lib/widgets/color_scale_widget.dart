@@ -15,7 +15,7 @@ class ColorScaleWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ColorScaleRenderObjectWidget(
-      child: Selector<SavedAppSettingsNot, NamedColorMap?>(
+      child: Selector<AppSettingsNot, NamedColorMap?>(
         selector: (_, savedAppSettingsNotifier) =>
             savedAppSettingsNotifier.value?.colorScheme,
         shouldRebuild: (previous, next) => previous?.$1 != next?.$1,

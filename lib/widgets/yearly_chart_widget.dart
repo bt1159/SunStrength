@@ -129,7 +129,7 @@ class _YearlyChartState extends State<YearlyChart> {
               builder: (_, currentSettings, _) {
                 if (currentSettings == null) return SizedBox.shrink();
                 final (year, timeZone) = currentSettings;
-                return Selector<SavedAppSettingsNot, bool>(
+                return Selector<AppSettingsNot, bool>(
                   selector: (_, savedSettingsNotifier) =>
                       savedSettingsNotifier.value?.twelveHour ?? true,
                   builder: (context, twelveHour, child) =>
@@ -161,7 +161,7 @@ class _YearlyChartState extends State<YearlyChart> {
                         child: GestureDetector(
                           onTap: () =>
                               context.read<DayDataNot>().value = osSingleDay,
-                          child: Selector<SavedAppSettingsNot, NamedColorMap?>(
+                          child: Selector<AppSettingsNot, NamedColorMap?>(
                             selector: (_, savedAppSettingsNotifier) =>
                                 savedAppSettingsNotifier.value?.colorScheme,
                             shouldRebuild: (previous, next) =>
@@ -206,7 +206,7 @@ class _YearlyChartState extends State<YearlyChart> {
                             color: Colors.black.withValues(alpha: 0.65),
                             borderRadius: BorderRadius.circular(4),
                           ),
-                          child: Selector<SavedAppSettingsNot, bool>(
+                          child: Selector<AppSettingsNot, bool>(
                             selector: (_, savedSettingsNotifier) =>
                                 savedSettingsNotifier.value?.twelveHour ?? true,
                             builder: (_, twelveHour, _) => Stack(

@@ -14,6 +14,7 @@ void main() {
     name: 'Phoenixville, PA',
     latitudeRaw: 40.0,
     longitudeRaw: -75.0,
+    placeType: PlaceType.locality,
   );
   final Map<String, Object> defaultPrefPxvMap = {
     'default_solar_location': jsonEncode(locationPxv.toObjMap),
@@ -23,6 +24,7 @@ void main() {
     name: 'Test location',
     latitudeRaw: 15,
     longitudeRaw: 15,
+    placeType: PlaceType.coordinates,
   );
 
   // The function passed to setUp will be run one time before each test().
@@ -55,7 +57,7 @@ void main() {
       bool listenerCalled = false;
       SharedPreferences.setMockInitialValues({});
 
-      final SavedAppSettingsNot savedLocationNotifier = SavedAppSettingsNot();
+      final AppSettingsNot savedLocationNotifier = AppSettingsNot();
       savedLocationNotifier.addListener(() {
         listenerCalled = true;
       });
@@ -99,7 +101,7 @@ void main() {
       final String? savedJson = prefs.getString('default_solar_location');
       print('savedJson: $savedJson');
 
-      final SavedAppSettingsNot savedLocationNotifier = SavedAppSettingsNot();
+      final AppSettingsNot savedLocationNotifier = AppSettingsNot();
       bool listenerCalled = false;
       savedLocationNotifier.addListener(() {
         listenerCalled = true;
@@ -158,7 +160,7 @@ void main() {
       // final String? savedJson = prefs.getString('default_solar_location');
       // print('savedJson: $savedJson');
 
-      final SavedAppSettingsNot savedLocationNotifier = SavedAppSettingsNot();
+      final AppSettingsNot savedLocationNotifier = AppSettingsNot();
 
       await pumpEventQueue();
       expect(savedLocationNotifier.value?.defaultLocation != null, true);
@@ -208,7 +210,7 @@ void main() {
 
       SharedPreferences.setMockInitialValues(defaultPrefPxvMap);
 
-      final SavedAppSettingsNot savedLocationNotifier = SavedAppSettingsNot();
+      final AppSettingsNot savedLocationNotifier = AppSettingsNot();
 
       await pumpEventQueue();
       currentChartSettingsNotifier.updateWithInitialSaved(
@@ -236,7 +238,7 @@ void main() {
 
       SharedPreferences.setMockInitialValues(defaultPrefPxvMap);
 
-      final SavedAppSettingsNot savedLocationNotifier = SavedAppSettingsNot();
+      final AppSettingsNot savedLocationNotifier = AppSettingsNot();
 
       await pumpEventQueue();
       // currentChartSettingsNotifier.updateWithInitialSaved(savedLocationNotifier.value?.defaultLocation);
