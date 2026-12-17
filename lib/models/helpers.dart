@@ -806,6 +806,7 @@ typedef TooltipInfo = ({
   String tooltipText24,
 });
 
+/// Central app value for buttons to use as padding value.
 const double kButtonTapTargetPadding = 4.0;
 
 /// {@template MainScaffoldDrawer}

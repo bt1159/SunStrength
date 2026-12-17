@@ -10,7 +10,7 @@ reason, but it will not change the chart to the default (which is correct).
 There is still one problem.  When you change the PlaceType filer while viewing
 the map, it does NOT change the current marker or search bar text.
 
-I have been work a lot on this whole issue of how to handle changing the setting
+I have been working a lot on this whole issue of how to handle changing the setting
 while in the location selection route.  It is now fixed.  From now on, while you
 are in the location selection route, it will remember the actual place you
 clicked.  So, if you change the setting to city, it will move the marker and the

@@ -113,8 +113,31 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
   /// Tracks whether an autocomplete suggestion selection is currently in flight
   bool _isSelectingSuggestion = false;
 
+  /// Local storage reference for [AppSettingsNot].  This local variable is set
+  /// in [didChangeDependencies].  In that method, there is a check to make sure
+  /// it is only set again after that if the instance of [AppSettingsNot]
+  /// changes. This would only happen if it was first exposed with
+  /// ChangeNotifierProvider.value or if this state object is moved during an
+  /// app session to be below a different ChangeNotifierProvider.  At current
+  /// app design, neither of those should ever happen.
   AppSettingsNot? _appSettingsNot;
+
+  /// Record of the [PlaceType] settings in [AppSettingsNot.value] as of the
+  /// most recent settings change.  When that setting changes and
+  /// [_onAppSettingsChanged] is called, this field is used to compare to the
+  /// new setting as one determinant for whether the current location needs to
+  /// be updated.
   PlaceType? _lastPlaceType;
+
+  /// Record of the actual coordinates last selected by the user while on this
+  /// screen.  While [_currentPosition] encodes the coordinates of that actual
+  /// location, for instance if the location is a city the coordinates will be
+  /// the center of that city, [_lastTappedPosition] encodes that actual
+  /// coordinates tapped by the user.  That way, if the user changes the
+  /// [PlaceType] filter setting while on this screen, and [_currentPosition]
+  /// needs to change, the code can use [_lastTappedPosition] again to find a
+  /// new location that is as close as possible while also matching the new
+  /// filter setting.
   LatLng? _lastTappedPosition;
 
   /// Wraps [_updateMarker] in a [setState] call
@@ -138,7 +161,16 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
     );
   }
 
-  Future<void> _respondToMapTap(
+  /// Method that takes a set of coordinates and the filter setting for
+  /// [PlaceType] and does two things: resolves those to the most appropriate
+  /// actual location and then sets the necessary settings to reflect that
+  /// location.
+  ///
+  /// This method is called when a user actually taps a new location on the map
+  /// and when the user updates the [PlaceType] filter.  In the latter case, if
+  /// the current location was set by the user tapping the map, this method is
+  /// given the actual coordinates from that map tap.
+  Future<void> _resolveAndSelectLocation(
     LatLng tappedPosition, [
     PlaceType placeTypeFilter = PlaceType.address,
   ]) async {
@@ -173,6 +205,10 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
     }
   }
 
+ /// Method called when [AppSettingsNot] notifies this state object of a change.
+ /// In practice, the only change we care about is the [PlaceType] filter.  If
+ /// that has changed, this method uses internal logic to decide if a new
+ /// location needs to be set
   void _onAppSettingsChanged() {
     final PlaceType newPlaceType =
         _appSettingsNot?.value?.placeType ?? PlaceType.address;
@@ -194,13 +230,16 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
 
     if (hasDistinctRawTap ||
         !_currentPosition.placeType.accepts(newPlaceType)) {
-      _respondToMapTap(
+      _resolveAndSelectLocation(
         _lastTappedPosition ?? _currentPosition.latLng,
         newPlaceType,
       );
     }
   }
 
+/// Overriden for two reasons: set initial map location according to user's
+/// default location settings and, widget.isInitialLoad, show the help dialog
+/// box
   @override
   void initState() {
     super.initState();
@@ -230,6 +269,8 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
     }
   }
 
+/// Overriden to store new value of [AppSettingsNot] and then subscribe to
+/// changes
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -242,6 +283,12 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
     }
   }
 
+/// Override to dispose of [_searchController], trigger dispose method of
+/// [_googleMapsPageHelpers], and remove the listener from
+/// [_appSettingsNot]
+/// 
+/// See also:
+/// * [GoogleMapsPageHelpers.dispose]
   @override
   void dispose() {
     _searchController.dispose();
@@ -293,7 +340,7 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
                   }
                   final PlaceType placeTypeFilter =
                       _appSettingsNot?.value?.placeType ?? PlaceType.address;
-                  _respondToMapTap(tappedPosition, placeTypeFilter);
+                  _resolveAndSelectLocation(tappedPosition, placeTypeFilter);
                 },
               ),
             );
@@ -498,6 +545,10 @@ class LocationAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// {@macro LocationAppBar}
   const LocationAppBar({super.key});
 
+/// Method that dispalys help dialog box in this route.  Defined here as a
+/// static function so that it can be called by
+/// [_LocationSelectionBodyState.initState] if
+/// [LocationSelectionBody.isInitialLoad] is true.
   static Future<void> showLocationHelpDialog(BuildContext context) async {
     if (kDebugMode) {
       print('about to set MatInteractivityNot.value to false');
