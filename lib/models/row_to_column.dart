@@ -19,7 +19,62 @@ import 'helpers.dart';
 ///
 /// {@endtemplate}
 class FlexibleSometimesWidget
-    extends ParentDataWidget<RowToColumnRenderParentData> {
+    extends RowToColumnDebugLabelWrapper {
+  /// Constructor to create [FlexibleSometimesWidget] that has a
+  /// [rowColumnCutOffWidth] and a [maxWidthRow] (i.e., a min and a max) instead
+  /// of defining a FlexFit.
+  ///
+  /// ============================================================================
+  /// Note from widget:
+  ///
+  /// {@macro RowToColumnRenderWidget}
+  const FlexibleSometimesWidget.minMax({
+    super.key,
+    this.rowColumnCutoffWidth,
+    this.maxWidthRow,
+    this.flexV = 1,
+    this.fitV,
+    required super.child,
+    this.debugLabel,
+  }) : fitH = null,
+       flexH = 1;
+
+  /// Constructor to create [FlexibleSometimesWidget] that has a
+  /// defines a FlexFit horizontally instead of the min/max approach
+  ///
+  /// ============================================================================
+  /// Note from widget:
+  ///
+  /// {@macro RowToColumnRenderWidget}
+  const FlexibleSometimesWidget.flexH({
+    super.key,
+    this.flexH = 1,
+    required this.fitH,
+    this.flexV = 1,
+    this.fitV,
+    required super.child,
+    this.debugLabel,
+  }) : rowColumnCutoffWidth = null,
+       maxWidthRow = null;
+
+  /// Constructor to create [FlexibleSometimesWidget] that lays out as a
+  /// standard widget, not using FlexFit or the min/max approach
+  ///
+  /// ============================================================================
+  /// Note from widget:
+  ///
+  /// {@macro RowToColumnRenderWidget}
+  const FlexibleSometimesWidget.rigidH({
+    super.key,
+    this.flexV = 1,
+    this.fitV,
+    required super.child,
+    this.debugLabel,
+  }) : fitH = null,
+       flexH = 1,
+       rowColumnCutoffWidth = null,
+       maxWidthRow = null;
+
   /// The flex value when this widget is laid out horizontally.  This is ignored
   /// if rowColumnCutoffWidth or maxWidthRow is set.
   final int flexH;
@@ -46,42 +101,10 @@ class FlexibleSometimesWidget
   /// a row. Setting this causes flexH and fitH to be ignored.
   final double? maxWidthRow;
 
-  /// Constructor to create [FlexibleSometimesWidget] that has a
-  /// [rowColumnCutOffWidth] and a [maxWidthRow] (i.e., a min and a max) instead
-  /// of defining a FlexFit
-  const FlexibleSometimesWidget.minMax({
-    super.key,
-    this.rowColumnCutoffWidth,
-    this.maxWidthRow,
-    this.flexV = 1,
-    this.fitV,
-    required super.child,
-  }) : fitH = null,
-       flexH = 1;
-
-  /// Constructor to create [FlexibleSometimesWidget] that has a
-  /// defines a FlexFit horizontally instead of the min/max approach
-  const FlexibleSometimesWidget.flexH({
-    super.key,
-    this.flexH = 1,
-    required this.fitH,
-    this.flexV = 1,
-    this.fitV,
-    required super.child,
-  }) : rowColumnCutoffWidth = null,
-       maxWidthRow = null;
-
-  /// Constructor to create [FlexibleSometimesWidget] that lays out as a
-  /// standard widget, not using FlexFit or the min/max approach
-  const FlexibleSometimesWidget.rigidH({
-    super.key,
-    this.flexV = 1,
-    this.fitV,
-    required super.child,
-  }) : fitH = null,
-       flexH = 1,
-       rowColumnCutoffWidth = null,
-       maxWidthRow = null;
+  /// A nullable string used in console printing of the render object to track
+  /// which child is being handled at that time.  If omitted, the parent data
+  /// object will use [key].
+  final String? debugLabel;
 
   /// This method updates the parentData member of the passed renderObject
   /// according to this widget's values.  The [RenderObject] passed to this
@@ -92,13 +115,10 @@ class FlexibleSometimesWidget
     // This is where the magic happens. This method is called automatically by
     // the framework.
 
-    // 1. Grab the child's ParentData object and cast it to your custom type
     final RowToColumnRenderParentData parentData =
         renderObject.parentData as RowToColumnRenderParentData;
 
     bool needsLayout = false;
-
-    // 2. Update your custom fields, checking if they actually changed
 
     if (parentData.rowColumnCutoffWidth != rowColumnCutoffWidth) {
       parentData.rowColumnCutoffWidth = rowColumnCutoffWidth;
@@ -107,7 +127,7 @@ class FlexibleSometimesWidget
 
     if (parentData.maxWidthRow != maxWidthRow) {
       parentData.maxWidthRow = maxWidthRow;
-      needsLayout;
+      needsLayout = true;
     }
 
     if (parentData.flexH != flexH) {
@@ -129,8 +149,11 @@ class FlexibleSometimesWidget
       needsLayout = true;
     }
 
-    // 3. If any values changed, alert the parent (the RowToColumnRenderObject)
-    // that it needs to recalculate its layout on the next frame.
+    String nonNullDebugLabel = debugLabel ?? key.toString();
+    if (parentData.debugLabel != nonNullDebugLabel) {
+      parentData.debugLabel = nonNullDebugLabel;
+    }
+
     if (needsLayout) {
       final RenderObject targetParent = renderObject.parent!;
       targetParent.markNeedsLayout();
@@ -140,6 +163,37 @@ class FlexibleSometimesWidget
   // (Optional but highly recommended) This tells Flutter to throw a helpful
   // error if a developer tries to use this widget outside of your specific
   // custom MultiChildRenderObjectWidget.
+  @override
+  Type get debugTypicalAncestorWidgetClass => RowToColumnRenderWidget;
+}
+
+/// {@template RowToColumnDebugLabelWrapper}
+///
+/// Wrapper widget that adds a [debugLabel] to the parent data of its child
+/// widget.
+///
+/// {@endtemplate}
+class RowToColumnDebugLabelWrapper
+    extends ParentDataWidget<RowToColumnRenderParentData> {
+  /// {@macro RowToColumnDebugLabelWrapper}
+  const RowToColumnDebugLabelWrapper({
+    super.key,
+    this.debugLabel,
+    required super.child,
+  });
+
+  final String? debugLabel;
+
+  @override
+  void applyParentData(RenderObject renderObject) {
+    if (!kDebugMode || (debugLabel == null && key == null)) return;
+    final RowToColumnRenderParentData parentData =
+        renderObject.parentData as RowToColumnRenderParentData;
+    if (parentData.debugLabel != debugLabel) {
+      parentData.debugLabel = debugLabel ?? key.toString();
+    }
+  }
+
   @override
   Type get debugTypicalAncestorWidgetClass => RowToColumnRenderWidget;
 }
@@ -259,7 +313,9 @@ class RowToColumnRenderWidget extends MultiChildRenderObjectWidget {
   @override
   RowToColumnRenderObject createRenderObject(BuildContext context) {
     if (kDebugMode) {
-      print('Running RowToColumnRenderWidget.creatRenderObject for key: $key');
+      print(
+        '$key: Running RowToColumnRenderWidget.creatRenderObject for key: $key',
+      );
     }
     return RowToColumnRenderObject(
       rowMainAxisAlignment: rowMainAxisAlignment,
@@ -280,7 +336,7 @@ class RowToColumnRenderWidget extends MultiChildRenderObjectWidget {
     covariant RowToColumnRenderObject renderObject,
   ) {
     if (kDebugMode) {
-      print('Running RowToColumnRenderWidget.updateRenderObject for key: $key');
+      print('$key: Running RowToColumnRenderWidget.updateRenderObject');
     }
     renderObject
       ..rowMainAxisAlignment = rowMainAxisAlignment
@@ -314,6 +370,7 @@ class RowToColumnRenderParentData extends FlexParentData {
     this.fitH,
     double? rowColumnCutoffWidth,
     double? maxWidthRow,
+    this.debugLabel,
   }) : _rowColumnCutoffWidth = rowColumnCutoffWidth ?? 0,
        _maxWidthRow = maxWidthRow ?? double.infinity;
 
@@ -323,6 +380,7 @@ class RowToColumnRenderParentData extends FlexParentData {
   FlexFit? fitH;
   double _rowColumnCutoffWidth;
   double _maxWidthRow;
+  String? debugLabel;
 
   double get maxWidthRow => _maxWidthRow;
   set maxWidthRow(double? value) {
@@ -387,6 +445,12 @@ class RowToColumnRenderObject extends RenderBox
   /// The key of the widget passed as a string.  This is for tracking/debugging
   /// purposes only.
   String? keyText;
+
+  BoxConstraints? _prevConstraints;
+  int? _prevFrame;
+  int _passInFrame = 0;
+  int? _prevChildCount;
+  bool _forceNextLayoutLog = false;
 
   MainAxisAlignment _rowMainAxisAlignment;
   MainAxisAlignment get rowMainAxisAlignment => _rowMainAxisAlignment;
@@ -457,20 +521,50 @@ class RowToColumnRenderObject extends RenderBox
   /// For notes on this method, see [RowToColumnRenderWidget]
   @override
   void performLayout() {
+    final int currentFrame = LayoutFrameTracker.frame;
+    if (_prevFrame != currentFrame) {
+      _prevFrame = currentFrame;
+      _passInFrame = 0;
+    } else {
+      _passInFrame++;
+    }
+
     if (kDebugMode) {
       print(
-        'starting performLayout for RowToColumnRenderObject tied to widget with key: $keyText, maxWidth: ${constraints.maxWidth}, minWidth: ${constraints.minWidth}',
+        '$keyText: starting performLayout for RowToColumnRenderObject, '
+        'maxWidth: ${constraints.maxWidth}, minWidth: ${constraints.minWidth}, '
+        'Constraints: $constraints, Attached: $attached, Parent data '
+        'dirty/null: ${parentData == null}, f: $currentFrame, p: $_passInFrame',
       );
     }
-    if (kDebugMode) {
-      print('Constraints: $constraints');
+
+    final bool constraintsChanged = _prevConstraints != constraints;
+    final int childCount = getChildrenAsList().length;
+    final bool childCountChanged =
+        _prevChildCount != null && _prevChildCount != childCount;
+    final bool forced = _forceNextLayoutLog;
+    _forceNextLayoutLog = false;
+
+    final bool shouldPrintDetailed =
+        kDebugMode &&
+        (forced ||
+            constraintsChanged ||
+            childCountChanged ||
+            _passInFrame == 0);
+
+    if (shouldPrintDetailed) {
+      print(
+        '$keyText: f=$currentFrame, p=$_passInFrame, '
+        'constraints: $_prevConstraints -> $constraints, '
+        'childCount: $_prevChildCount -> $childCount, '
+        'forced: $forced',
+      );
+    } else if (kDebugMode) {
+      print('$keyText: shouldPrintDetailed: false');
     }
-    if (kDebugMode) {
-      print('Attached: $attached');
-    }
-    if (kDebugMode) {
-      print('Parent data dirty/null: ${parentData == null}');
-    }
+
+    _prevConstraints = constraints;
+    _prevChildCount = childCount;
 
     RenderBox? child = firstChild;
     int totalFlexH = 0;
@@ -502,9 +596,10 @@ class RowToColumnRenderObject extends RenderBox
     while (child != null) {
       final RowToColumnRenderParentData childParentData =
           child.parentData as RowToColumnRenderParentData;
-      if (kDebugMode) {
+      if (shouldPrintDetailed) {
         print(
           '$keyText: categorizing a child at the start.  Child data: '
+          'child debugLabel: ${childParentData.debugLabel}, '
           'childParentData.fitH: ${childParentData.fitH}, childParentData.flexH: ${childParentData.flexH}.',
         );
       }
@@ -562,7 +657,7 @@ class RowToColumnRenderObject extends RenderBox
     /// out as a row.
     double minRowWidthRequiredByAllChildren = 0;
 
-    if (kDebugMode) {
+    if (shouldPrintDetailed) {
       print(
         '$keyText: first step after categorizing children is to lay out minMaxChildren with given cutoff row width and rigid children to determine if it can be a row',
       );
@@ -572,9 +667,11 @@ class RowToColumnRenderObject extends RenderBox
     /// children.   Loose and Expanded children are allowed to be given zero
     /// width.
     for (final RenderBox child in minMaxHChildren) {
-      if (kDebugMode) {
+      if (shouldPrintDetailed) {
         print(
-          '$keyText: beginning to lay out a minMaxChild with rowColumnCutoffWidth, child.runtimeType: ${child.runtimeType}',
+          '$keyText: getting rowColumnCutoffWidth for minmax child, child '
+          'debugLabel: '
+          '${(child.parentData as RowToColumnRenderParentData).debugLabel}, ',
         );
       }
       final RowToColumnRenderParentData childParentData =
@@ -583,9 +680,9 @@ class RowToColumnRenderObject extends RenderBox
     }
 
     for (final RenderBox child in rigidHChildren) {
-      if (kDebugMode) {
+      if (shouldPrintDetailed) {
         print(
-          '$keyText: beginning to lay out a rigid child, child.runtimeType: ${child.runtimeType}',
+          '$keyText: beginning to lay out a rigid child, child debugLabel: ${(child.parentData as RowToColumnRenderParentData).debugLabel}, ',
         );
       }
       child.layout(
@@ -602,9 +699,11 @@ class RowToColumnRenderObject extends RenderBox
 
     minRowWidthRequiredByAllChildren += rowSpacing * (qtyAllChildren - 1);
 
-    if (kDebugMode) {
+    if (shouldPrintDetailed) {
       print(
-        '$keyText: calculated minRowWidth: $minRowWidthRequiredByAllChildren, and constraints.maxWidth: $constraints.maxWidth, and anyFlexible: ${flexibleHChildren().isNotEmpty}',
+        '$keyText: calculated minRowWidth: $minRowWidthRequiredByAllChildren, '
+        'and constraints.maxWidth: $constraints.maxWidth, and anyFlexible: '
+        '${flexibleHChildren().isNotEmpty}',
       );
     }
 
@@ -614,9 +713,10 @@ class RowToColumnRenderObject extends RenderBox
     if (minRowWidthRequiredByAllChildren <= constraints.maxWidth) {
       // layout as a row
 
-      if (kDebugMode) {
+      if (shouldPrintDetailed) {
         print(
-          '$keyText, going to lay out as a row because minRowWidthRequiredByAllChildren <= constraints.maxWidth',
+          '$keyText, going to lay out as a row because '
+          'minRowWidthRequiredByAllChildren <= constraints.maxWidth',
         );
       }
 
@@ -641,16 +741,21 @@ class RowToColumnRenderObject extends RenderBox
       /// preferences, for instance.
       double rowWidthRequestedByRigidAndMinMaxChildren = 0;
 
-      if (kDebugMode) {
+      if (shouldPrintDetailed) {
         print(
-          '$keyText: now we need to know if there is enough width for all minMaxChildren to get their desired widths.  So, we will lay them each out as big as thier self-imposed maxRowWidth is to see what they actually WANT to be.  Then, we will check that against the space we have.',
+          '$keyText: now we need to know if there is enough width for all '
+          'minMaxChildren to get their desired widths.  So, we will lay them '
+          'each out as big as thier self-imposed maxRowWidth is to see what '
+          'they actually WANT to be.  Then, we will check that against the '
+          'space we have.',
         );
       }
 
       for (final RenderBox child in minMaxHChildren) {
-        if (kDebugMode) {
+        if (shouldPrintDetailed) {
           print(
-            '$keyText: laying out a minMaxChild with min at rowColumnCutoffWidth and max at maxWidthRow, child.runtimeType: ${child.runtimeType}',
+            '$keyText: laying out a minMaxChild with min at '
+            'rowColumnCutoffWidth and max at maxWidthRow, child debugLabel: ${(child.parentData as RowToColumnRenderParentData).debugLabel}, ',
           );
         }
         final RowToColumnRenderParentData childParentData =
@@ -683,9 +788,12 @@ class RowToColumnRenderObject extends RenderBox
 
       MainAxisAlignment effectiveRowMainAxisAlignment = rowMainAxisAlignment;
 
-      if (kDebugMode) {
+      if (shouldPrintDetailed) {
         print(
-          '$keyText: minMaxHChildrenGetRequestedWidths: $minMaxHChildrenGetRequestedWidths, rowWidthRequestedByRigidAndMinMaxChildren: $rowWidthRequestedByRigidAndMinMaxChildren',
+          '$keyText: minMaxHChildrenGetRequestedWidths: '
+          '$minMaxHChildrenGetRequestedWidths, '
+          'rowWidthRequestedByRigidAndMinMaxChildren: '
+          '$rowWidthRequestedByRigidAndMinMaxChildren',
         );
       }
 
@@ -707,7 +815,7 @@ class RowToColumnRenderObject extends RenderBox
           /// maxWidth was finite and MainAxisSize.max, MainAxisSize would have
           /// been forced to become min.
 
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: effectiveRowMainAxisSize: $effectiveRowMainAxisSize, now inside .min.  takenWidth will be set equal to rowWidthRequestedByRigidAndMinMaxChildren.  If there are looseHChildren, they will be laid out and their widths added to it.  If not, takenWidth is done.',
             );
@@ -719,13 +827,13 @@ class RowToColumnRenderObject extends RenderBox
           takenWidth = rowWidthRequestedByRigidAndMinMaxChildren;
 
           if (looseHChildren.isNotEmpty) {
-            if (kDebugMode) {
+            if (shouldPrintDetailed) {
               print(
                 '$keyText: looseHChildren.isNotEmpty: $looseHChildren.isNotEmpty, looseHChildren.isNotEmpty found to be true',
               );
             }
             if (takenWidth < constraints.maxWidth) {
-              if (kDebugMode) {
+              if (shouldPrintDetailed) {
                 print(
                   '$keyText: after laying our rigid children, and given MainAxisSize.min, there is remaining width allocatable to loose children',
                 );
@@ -788,13 +896,13 @@ class RowToColumnRenderObject extends RenderBox
                   child.size.height,
                 );
               }
-              if (kDebugMode) {
+              if (shouldPrintDetailed) {
                 print(
                   '$keyText: finished laying out flexible loose children.  now, takenWidth: $takenWidth',
                 );
               }
             } else {
-              if (kDebugMode) {
+              if (shouldPrintDetailed) {
                 print(
                   '$keyText: after laying our rigid children, there is no space left for flexible loose children.  They will now be laid out with 0 width.',
                 );
@@ -816,12 +924,12 @@ class RowToColumnRenderObject extends RenderBox
               }
             }
           } else {
-            if (kDebugMode) {
+            if (shouldPrintDetailed) {
               print('$keyText: no looseHChildren found');
             }
           }
 
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: takenWidth: $takenWidth, rowLargestChildHeight: $rowLargestChildHeight',
             );
@@ -834,13 +942,13 @@ class RowToColumnRenderObject extends RenderBox
             rowLargestChildHeight,
           );
 
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print('$keyText: size: $size');
           }
         } else {
           // effectiveMainAxisSize is max
 
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: effectiveMainAxisSize is max, effectiveRowMainAxisSize: $effectiveRowMainAxisSize.  This means that there COULD be expanded children and that contraints.maxWidth CANNOT be infinite',
             );
@@ -854,26 +962,26 @@ class RowToColumnRenderObject extends RenderBox
 
           renderObjectWidth = constraints.maxWidth;
           takenWidth = rowWidthRequestedByRigidAndMinMaxChildren;
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: before checking for flexible children, takenWidth: $takenWidth and renderObjectWidth/constraints.maxWidth: $renderObjectWidth',
             );
           }
           if (flexibleHChildren().isNotEmpty) {
-            if (kDebugMode) {
+            if (shouldPrintDetailed) {
               print(
                 '$keyText: flexibleHChildren is NOT empty.  Since rigid and minMax children were already laid out and get their entire desired widths, we will no just lay out the flexible children with the algorithm',
               );
             }
 
             if (takenWidth < constraints.maxWidth) {
-              if (kDebugMode) {
+              if (shouldPrintDetailed) {
                 print(
                   '$keyText: after laying out rigid children, and given MainAxisSize.max, there is remaining width allocatable to flexbile children',
                 );
               }
               if (looseHChildren.isNotEmpty) {
-                if (kDebugMode) {
+                if (shouldPrintDetailed) {
                   print(
                     '$keyText: there are more than zero loose children, so the full looping algorithm must be used',
                   );
@@ -942,7 +1050,7 @@ class RowToColumnRenderObject extends RenderBox
                   );
                 }
               } else {
-                if (kDebugMode) {
+                if (shouldPrintDetailed) {
                   print(
                     '$keyText: there are no loose children, only expanded, so the looping algorithm is not necessary',
                   );
@@ -974,7 +1082,7 @@ class RowToColumnRenderObject extends RenderBox
                 }
               }
             } else {
-              if (kDebugMode) {
+              if (shouldPrintDetailed) {
                 print(
                   '$keyText: after laying out rigid children, there is no space left for flexible children.  They will now be laid out with 0 width.',
                 );
@@ -995,13 +1103,13 @@ class RowToColumnRenderObject extends RenderBox
                 );
               }
             }
-            if (kDebugMode) {
+            if (shouldPrintDetailed) {
               print(
                 '$keyText: finished laying out flexible children.  Now takenWidth: $takenWidth',
               );
             }
           } else {
-            if (kDebugMode) {
+            if (shouldPrintDetailed) {
               print(
                 '$keyText: flexibleHChildren IS EMPTY.  Since rigid and minMax children were already laid out and get to have their entire width, no more layouts required.',
               );
@@ -1012,7 +1120,7 @@ class RowToColumnRenderObject extends RenderBox
             renderObjectWidth,
             rowLargestChildHeight,
           );
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print('$keyText: size: $size');
           }
         }
@@ -1026,7 +1134,7 @@ class RowToColumnRenderObject extends RenderBox
         // impact the other children's location and if
         // CrossAxisAlignment.stretch, size.
 
-        if (kDebugMode) {
+        if (shouldPrintDetailed) {
           print(
             '$keyText: there is NOT enough width for the minMaxChildren to get their full widths.  They will split up the available width, but flexible children will get 0 width.  This also means that effectiveRowMainAxisAlignment becomes start no matter what',
           );
@@ -1100,7 +1208,7 @@ class RowToColumnRenderObject extends RenderBox
           rowLargestChildHeight = max(rowLargestChildHeight, child.size.height);
         }
 
-        if (kDebugMode) {
+        if (shouldPrintDetailed) {
           print(
             '$keyText: now finished allocating widths to minMaxChildren, laying them out, and laying out any flexible children with 0 width, takenWidth should be the same as renderObjectWidth and constraints.maxWidth, takenWidth: $takenWidth, renderObjectWidth: $renderObjectWidth, constraints.maxWidth: ${constraints.maxWidth}',
           );
@@ -1123,16 +1231,16 @@ class RowToColumnRenderObject extends RenderBox
         effectiveRowMainAxisAlignment = MainAxisAlignment.start;
       }
 
-      if (kDebugMode) {
+      if (shouldPrintDetailed) {
         print(
-          'about to start setting offsets.  rowMainAxisAlignment: $rowMainAxisAlignment, effectiveRowMainAxisAlignment: $effectiveRowMainAxisAlignment',
+          '$keyText: about to start setting offsets.  rowMainAxisAlignment: $rowMainAxisAlignment, effectiveRowMainAxisAlignment: $effectiveRowMainAxisAlignment',
         );
       }
 
       double runningDx = 0;
       switch (effectiveRowMainAxisAlignment) {
         case MainAxisAlignment.start:
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: effectiveRowMainAxisAlignment: $effectiveRowMainAxisAlignment',
             );
@@ -1146,8 +1254,11 @@ class RowToColumnRenderObject extends RenderBox
               runningDx,
               calcY(child.size.height, rowLargestChildHeight),
             );
-            if (kDebugMode) {
-              print('just set child offset.dx: ${childParentData.offset.dx}');
+            if (shouldPrintDetailed) {
+              print(
+                '$keyText: just set child offset: ${childParentData.offset}, '
+                'child debugLabel: ${childParentData.debugLabel}',
+              );
             }
             runningDx += child.size.width + rowSpacing;
             child = childParentData.nextSibling;
@@ -1157,7 +1268,7 @@ class RowToColumnRenderObject extends RenderBox
           // There cannot be any expanded children MainAxisSize must be max
           // There may be flexible loose children, but they have acheieved their
           // full intrinsic width
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: effectiveRowMainAxisAlignment: $effectiveRowMainAxisAlignment',
             );
@@ -1172,8 +1283,11 @@ class RowToColumnRenderObject extends RenderBox
               renderObjectWidth - runningDx,
               calcY(child.size.height, rowLargestChildHeight),
             );
-            if (kDebugMode) {
-              print('just set child offset.dx: ${childParentData.offset.dx}');
+            if (shouldPrintDetailed) {
+              print(
+                '$keyText: just set child offset: ${childParentData.offset}, '
+                'child debugLabel: ${childParentData.debugLabel}',
+              );
             }
             runningDx += rowSpacing;
             child = childParentData.previousSibling;
@@ -1183,7 +1297,7 @@ class RowToColumnRenderObject extends RenderBox
           // There cannot be any expanded children MainAxisSize must be max
           // There may be flexible loose children, but they have acheieved their
           // full intrinsic width
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: effectiveRowMainAxisAlignment: $effectiveRowMainAxisAlignment',
             );
@@ -1198,9 +1312,10 @@ class RowToColumnRenderObject extends RenderBox
               runningDx,
               calcY(child.size.height, rowLargestChildHeight),
             );
-            if (kDebugMode) {
+            if (shouldPrintDetailed) {
               print(
-                'just set child offset.dx: ${childParentData.offset.dx}, and size: ${child.size}',
+                '$keyText: just set child offset: ${childParentData.offset}, '
+                'child debugLabel: ${childParentData.debugLabel}',
               );
             }
             runningDx += child.size.width + rowSpacing;
@@ -1211,7 +1326,7 @@ class RowToColumnRenderObject extends RenderBox
           // There cannot be any expanded children MainAxisSize must be max
           // There may be flexible loose children, but they have acheieved their
           // full intrinsic width
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: effectiveRowMainAxisAlignment: $effectiveRowMainAxisAlignment',
             );
@@ -1227,8 +1342,11 @@ class RowToColumnRenderObject extends RenderBox
               runningDx,
               calcY(child.size.height, rowLargestChildHeight),
             );
-            if (kDebugMode) {
-              print('just set child offset.dx: ${childParentData.offset.dx}');
+            if (shouldPrintDetailed) {
+              print(
+                '$keyText: just set child offset: ${childParentData.offset}, '
+                'child debugLabel: ${childParentData.debugLabel}',
+              );
             }
             runningDx += child.size.width + rowSpacing + nominalSpaceAllocation;
             child = childParentData.nextSibling;
@@ -1238,7 +1356,7 @@ class RowToColumnRenderObject extends RenderBox
           // There cannot be any expanded children MainAxisSize must be max
           // There may be flexible loose children, but they have acheieved their
           // full intrinsic width
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: effectiveRowMainAxisAlignment: $effectiveRowMainAxisAlignment',
             );
@@ -1255,8 +1373,11 @@ class RowToColumnRenderObject extends RenderBox
               runningDx,
               calcY(child.size.height, rowLargestChildHeight),
             );
-            if (kDebugMode) {
-              print('just set child offset.dx: ${childParentData.offset.dx}');
+            if (shouldPrintDetailed) {
+              print(
+                '$keyText: just set child offset: ${childParentData.offset}, '
+                'child debugLabel: ${childParentData.debugLabel}',
+              );
             }
             runningDx += child.size.width + rowSpacing + nominalSpaceAllocation;
             child = childParentData.nextSibling;
@@ -1266,7 +1387,7 @@ class RowToColumnRenderObject extends RenderBox
           // There cannot be any expanded children MainAxisSize must be max
           // There may be flexible loose children, but they have acheieved their
           // full intrinsic width
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: effectiveRowMainAxisAlignment: $effectiveRowMainAxisAlignment',
             );
@@ -1283,15 +1404,18 @@ class RowToColumnRenderObject extends RenderBox
               runningDx,
               calcY(child.size.height, rowLargestChildHeight),
             );
-            if (kDebugMode) {
-              print('just set child offset.dx: ${childParentData.offset.dx}');
+            if (shouldPrintDetailed) {
+              print(
+                '$keyText: just set child offset: ${childParentData.offset}, '
+                'child debugLabel: ${childParentData.debugLabel}',
+              );
             }
             runningDx += child.size.width + rowSpacing + nominalSpaceAllocation;
             child = childParentData.nextSibling;
           }
           break;
       }
-      if (kDebugMode) {
+      if (shouldPrintDetailed) {
         print(
           '$keyText: just finished setting offsets, and now finished performLayout, as a row',
         );
@@ -1299,7 +1423,7 @@ class RowToColumnRenderObject extends RenderBox
     } else {
       /// layout as column
 
-      if (kDebugMode) {
+      if (shouldPrintDetailed) {
         print('$keyText: beginning to layout as a column');
       }
 
@@ -1321,7 +1445,7 @@ class RowToColumnRenderObject extends RenderBox
       // IDENTICALLY TO EXPANDED OR LOOSE CHILDREN.  SOMETHING FEELS WEIRD ABOUT
       // THAT.
 
-      if (kDebugMode) {
+      if (shouldPrintDetailed) {
         print('$keyText: the first step is to categorize children');
       }
 
@@ -1338,7 +1462,7 @@ class RowToColumnRenderObject extends RenderBox
         } else if (childParentData.fitV == FlexFit.tight &&
             childParentData.flexV > 0) {
           // This child is wrapped in Expanded/Flexible. DO NOT lay it out yet.
-          looseVChildren.add(child);
+          expandedVChildren.add(child);
           totalFlexV += childParentData.flexV;
         } else {
           // This child is rigid. It is safe to use unbounded constraints.
@@ -1347,7 +1471,7 @@ class RowToColumnRenderObject extends RenderBox
         child = childParentData.nextSibling;
       }
 
-      if (kDebugMode) {
+      if (shouldPrintDetailed) {
         print('$keyText: next, look for throw conditions');
       }
 
@@ -1367,7 +1491,7 @@ class RowToColumnRenderObject extends RenderBox
         throw 'RowToColumnRenderOject is trying to lay out as column but given infinite maxHeight and rowCrossAxisAlingment of stretch and is trying to lay out as a row.  This is not possible.';
       }
 
-      if (kDebugMode) {
+      if (shouldPrintDetailed) {
         print(
           '$keyText: next, define calcX and columnChildMinWidth based on columnCrossAxisAlignment',
         );
@@ -1398,7 +1522,7 @@ class RowToColumnRenderObject extends RenderBox
           break;
       }
 
-      if (kDebugMode) {
+      if (shouldPrintDetailed) {
         print(
           '$keyText: now that all the column set up is done, start by laying out the rigid children since this will be the same regardless of MainAxisSize',
         );
@@ -1434,7 +1558,7 @@ class RowToColumnRenderObject extends RenderBox
           columnSpacing * (qtyAllChildren - 1);
 
       if (effectiveColumnMainAxisSize == MainAxisSize.min) {
-        if (kDebugMode) {
+        if (shouldPrintDetailed) {
           print(
             '$keyText: effectiveColumnMainAxisSize is min, which means there are not any Expanded children.',
           );
@@ -1445,14 +1569,14 @@ class RowToColumnRenderObject extends RenderBox
 
         takenHeight = columnHeightRequiredByRigidChildren;
         if (looseVChildren.isNotEmpty) {
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: looseVChildren is NOT empty, so they will now be laid out',
             );
           }
 
           if (takenHeight < constraints.maxHeight) {
-            if (kDebugMode) {
+            if (shouldPrintDetailed) {
               print(
                 '$keyText: after laying our rigid children, and given MainAxisSize.min, there is remaining height allocatable to loose children',
               );
@@ -1515,13 +1639,13 @@ class RowToColumnRenderObject extends RenderBox
                 child.size.width,
               );
             }
-            if (kDebugMode) {
+            if (shouldPrintDetailed) {
               print(
                 '$keyText: finished laying our flexible loose children.  now, takenHeight: $takenHeight',
               );
             }
           } else {
-            if (kDebugMode) {
+            if (shouldPrintDetailed) {
               print(
                 '$keyText: after laying our rigid children, there is no space left for flexible loose children.  They will now be laid out with 0 height.',
               );
@@ -1543,14 +1667,14 @@ class RowToColumnRenderObject extends RenderBox
             }
           }
         } else {
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: looseVChildren is empty.  rigid children have already been laid out.',
             );
           }
         }
 
-        if (kDebugMode) {
+        if (shouldPrintDetailed) {
           print(
             '$keyText: takenHeight: $takenHeight, columnLargestChildWidth: $columnLargestChildWidth',
           );
@@ -1563,11 +1687,11 @@ class RowToColumnRenderObject extends RenderBox
           renderObjectHeight,
         );
 
-        if (kDebugMode) {
+        if (shouldPrintDetailed) {
           print('$keyText: size: $size');
         }
       } else {
-        if (kDebugMode) {
+        if (shouldPrintDetailed) {
           print(
             '$keyText: effectiveColumnMainAxisSize is max, which means that maxHeight is finite.  Also, there may be expanded children.',
           );
@@ -1575,26 +1699,26 @@ class RowToColumnRenderObject extends RenderBox
 
         renderObjectHeight = constraints.maxHeight;
         takenHeight = columnHeightRequiredByRigidChildren;
-        if (kDebugMode) {
+        if (shouldPrintDetailed) {
           print(
             '$keyText: before checking for flexible children, takenHeight: $takenHeight and renderObjectHeight/constraints.maxHeight: $renderObjectHeight',
           );
         }
         if (flexibleVChildren().isNotEmpty) {
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: flexibleVChildren is NOT empty.  Since rigid children were already laid out, we will now just lay out the flexible children with the algorithm',
             );
           }
 
           if (takenHeight < constraints.maxHeight) {
-            if (kDebugMode) {
+            if (shouldPrintDetailed) {
               print(
                 '$keyText: after laying out rigid children, and given MainAxisSize.max, there is remaining height allocatable to flexbile children',
               );
             }
             if (looseVChildren.isNotEmpty) {
-              if (kDebugMode) {
+              if (shouldPrintDetailed) {
                 print(
                   '$keyText: there are more than zero loose children, so the full looping algorithm must be used',
                 );
@@ -1658,7 +1782,7 @@ class RowToColumnRenderObject extends RenderBox
                 );
               }
             } else {
-              if (kDebugMode) {
+              if (shouldPrintDetailed) {
                 print(
                   '$keyText: there are no loose children, only expanded, so the looping algorithm is not necessary',
                 );
@@ -1690,7 +1814,7 @@ class RowToColumnRenderObject extends RenderBox
               }
             }
           } else {
-            if (kDebugMode) {
+            if (shouldPrintDetailed) {
               print(
                 '$keyText: after laying out rigid children, there is no space left for flexible children.  They will now be laid out with 0 height.',
               );
@@ -1711,13 +1835,13 @@ class RowToColumnRenderObject extends RenderBox
               );
             }
           }
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: finished laying out flexible children.  now, takenHeight: $takenHeight',
             );
           }
         } else {
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: flexibleVChildren IS EMPTY.  Since rigid children were already laid out, no more layouts required.',
             );
@@ -1728,7 +1852,7 @@ class RowToColumnRenderObject extends RenderBox
           columnLargestChildWidth,
           renderObjectHeight,
         );
-        if (kDebugMode) {
+        if (shouldPrintDetailed) {
           print('$keyText: size: $size');
         }
       }
@@ -1744,9 +1868,9 @@ class RowToColumnRenderObject extends RenderBox
         effectiveColumnMainAxisAlignment = MainAxisAlignment.start;
       }
 
-      if (kDebugMode) {
+      if (shouldPrintDetailed) {
         print(
-          'about to start setting offsets.  columnMainAxisAlignment: $columnMainAxisAlignment, effectiveColumnMainAxisAlignment: $effectiveColumnMainAxisAlignment',
+          '$keyText: about to start setting offsets.  columnMainAxisAlignment: $columnMainAxisAlignment, effectiveColumnMainAxisAlignment: $effectiveColumnMainAxisAlignment',
         );
       }
 
@@ -1754,7 +1878,7 @@ class RowToColumnRenderObject extends RenderBox
 
       switch (effectiveColumnMainAxisAlignment) {
         case MainAxisAlignment.start:
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: effectiveColumnMainAxisAlignment: $effectiveColumnMainAxisAlignment',
             );
@@ -1768,15 +1892,18 @@ class RowToColumnRenderObject extends RenderBox
               calcX(child.size.width, columnLargestChildWidth),
               runningDy,
             );
-            if (kDebugMode) {
-              print('just set child offset.dy: ${childParentData.offset.dy}');
+            if (shouldPrintDetailed) {
+              print(
+                '$keyText: just set child offset: ${childParentData.offset}, '
+                'child debugLabel: ${childParentData.debugLabel}',
+              );
             }
             runningDy += child.size.height + columnSpacing;
             child = childParentData.nextSibling;
           }
           break;
         case MainAxisAlignment.end:
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: effectiveColumnMainAxisAlignment: $effectiveColumnMainAxisAlignment',
             );
@@ -1791,15 +1918,18 @@ class RowToColumnRenderObject extends RenderBox
               calcX(child.size.width, columnLargestChildWidth),
               renderObjectHeight - runningDy,
             );
-            if (kDebugMode) {
-              print('just set child offset.dy: ${childParentData.offset.dy}');
+            if (shouldPrintDetailed) {
+              print(
+                '$keyText: just set child offset: ${childParentData.offset}, '
+                'child debugLabel: ${childParentData.debugLabel}',
+              );
             }
             runningDy += columnSpacing;
             child = childParentData.previousSibling;
           }
           break;
         case MainAxisAlignment.center:
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: effectiveColumnMainAxisAlignment: $effectiveColumnMainAxisAlignment',
             );
@@ -1814,15 +1944,18 @@ class RowToColumnRenderObject extends RenderBox
               calcX(child.size.width, columnLargestChildWidth),
               runningDy,
             );
-            if (kDebugMode) {
-              print('just set child offset.dy: ${childParentData.offset.dy}');
+            if (shouldPrintDetailed) {
+              print(
+                '$keyText: just set child offset: ${childParentData.offset}, '
+                'child debugLabel: ${childParentData.debugLabel}',
+              );
             }
             runningDy += child.size.height + columnSpacing;
             child = childParentData.nextSibling;
           }
           break;
         case MainAxisAlignment.spaceBetween:
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: effectiveColumnMainAxisAlignment: $effectiveColumnMainAxisAlignment',
             );
@@ -1838,8 +1971,11 @@ class RowToColumnRenderObject extends RenderBox
               calcX(child.size.width, columnLargestChildWidth),
               runningDy,
             );
-            if (kDebugMode) {
-              print('just set child offset.dy: ${childParentData.offset.dy}');
+            if (shouldPrintDetailed) {
+              print(
+                '$keyText: just set child offset: ${childParentData.offset}, '
+                'child debugLabel: ${childParentData.debugLabel}',
+              );
             }
             runningDy +=
                 child.size.height + columnSpacing + nominalSpaceAllocation;
@@ -1847,7 +1983,7 @@ class RowToColumnRenderObject extends RenderBox
           }
           break;
         case MainAxisAlignment.spaceAround:
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: effectiveColumnMainAxisAlignment: $effectiveColumnMainAxisAlignment',
             );
@@ -1864,8 +2000,11 @@ class RowToColumnRenderObject extends RenderBox
               calcX(child.size.width, columnLargestChildWidth),
               runningDy,
             );
-            if (kDebugMode) {
-              print('just set child offset.dy: ${childParentData.offset.dy}');
+            if (shouldPrintDetailed) {
+              print(
+                '$keyText: just set child offset: ${childParentData.offset}, '
+                'child debugLabel: ${childParentData.debugLabel}',
+              );
             }
             runningDy +=
                 child.size.height + columnSpacing + nominalSpaceAllocation;
@@ -1873,7 +2012,7 @@ class RowToColumnRenderObject extends RenderBox
           }
           break;
         case MainAxisAlignment.spaceEvenly:
-          if (kDebugMode) {
+          if (shouldPrintDetailed) {
             print(
               '$keyText: effectiveColumnMainAxisAlignment: $effectiveColumnMainAxisAlignment',
             );
@@ -1890,8 +2029,11 @@ class RowToColumnRenderObject extends RenderBox
               calcX(child.size.width, columnLargestChildWidth),
               runningDy,
             );
-            if (kDebugMode) {
-              print('just set child offset.dy: ${childParentData.offset.dy}');
+            if (shouldPrintDetailed) {
+              print(
+                '$keyText: just set child offset: ${childParentData.offset}, '
+                'child debugLabel: ${childParentData.debugLabel}',
+              );
             }
             runningDy +=
                 child.size.height + columnSpacing + nominalSpaceAllocation;
@@ -1899,7 +2041,7 @@ class RowToColumnRenderObject extends RenderBox
           }
           break;
       }
-      if (kDebugMode) {
+      if (shouldPrintDetailed) {
         print(
           '$keyText: just finished setting offsets, and now finished performLayout, as a column',
         );

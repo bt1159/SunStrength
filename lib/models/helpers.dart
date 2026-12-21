@@ -43,6 +43,7 @@ import 'dart:ui' as ui;
 import 'package:collection/collection.dart';
 import 'package:color_map/color_map.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps/google_maps_core.dart' as gmaps;
 import 'package:google_maps/google_maps_geocoding.dart' as gmaps_geo;
@@ -816,7 +817,10 @@ const double kButtonTapTargetPadding = 4.0;
 /// {@endtemplate}
 class MainScaffoldDrawer extends StatelessWidget {
   /// {@macro MainScaffoldDrawer}
-  const MainScaffoldDrawer({super.key});
+  const MainScaffoldDrawer({super.key, this.placeTypeExpansibleCont});
+
+  /// {@macro placeTypeExpansibleCont}
+  final ExpansibleController? placeTypeExpansibleCont;
 
   @override
   Widget build(BuildContext context) {
@@ -882,7 +886,11 @@ class MainScaffoldDrawer extends StatelessWidget {
                         },
                         title: Text('Change Year'),
                       ),
-                      const PlaceTypeRadioList(),
+                      placeTypeExpansibleCont == null
+                          ? const PlaceTypeRadioList()
+                          : PlaceTypeRadioList(
+                              placeTypeExpansibleCont: placeTypeExpansibleCont,
+                            ),
                       ExpansionTile(
                         title: Text('Dev only'),
                         children: [
@@ -949,7 +957,16 @@ class MainScaffoldDrawer extends StatelessWidget {
 /// {@endtemplate}
 class PlaceTypeRadioList extends StatefulWidget {
   /// {@macro PlaceTypeRadioList}
-  const new({super.key});
+  const new({super.key, this.placeTypeExpansibleCont});
+
+  /// {@template placeTypeExpansibleCont}
+  ///
+  /// Controller used to expand & collapse ExpansionTile for PlaceType setting.
+  /// Defined externally when loaded from the location selection route so that
+  /// it can be expanded when a user clicks something else.
+  ///
+  /// {@endtemplate}
+  final ExpansibleController? placeTypeExpansibleCont;
 
   @override
   State<PlaceTypeRadioList> createState() => _PlaceTypeRadioListState();
@@ -982,17 +999,21 @@ class _PlaceTypeRadioListState extends State<PlaceTypeRadioList> {
       },
       groupValue: placeType,
       child: ExpansionTile(
+        controller: widget.placeTypeExpansibleCont,
         title: Text('Narrowest location type'),
         children: [
           RadioListTile(
             value: PlaceType.coordinates,
-            title: Text('Coordinates'),
+            title: Text(PlaceType.coordinates.levelDescription),
           ),
           RadioListTile(
             value: PlaceType.address,
-            title: Text('Street address'),
+            title: Text(PlaceType.address.levelDescription),
           ),
-          RadioListTile(value: PlaceType.locality, title: Text('City')),
+          RadioListTile(
+            value: PlaceType.locality,
+            title: Text(PlaceType.locality.levelDescription),
+          ),
         ],
       ),
     );
@@ -1504,12 +1525,14 @@ String formatLatLng(LatLng latLng) =>
 ///
 /// {@endtemplate}
 enum PlaceType {
-  coordinates(),
-  address(),
-  locality();
+  coordinates(levelDescription: 'Exact coordinates'),
+  address(levelDescription: 'Street level'),
+  locality(levelDescription: 'City/zip level');
 
   /// {@macro PlaceType}
-  const PlaceType();
+  const PlaceType({required this.levelDescription});
+
+  final String levelDescription;
 
   /// method that encodes the logic around whether a current location is still
   /// acceptable when the user sets a new value for [PlaceType].  For instance,
@@ -1571,7 +1594,9 @@ class GoogleMapsPageHelpers {
   final gmaps_places.AutocompleteService _service =
       gmaps_places.AutocompleteService();
 
-  /// Pans the map visual inside [GoogleMap] to a given latitude and longitude
+  /// Pans the map visual inside [GoogleMap] to a given latitude and longitude.
+  /// Currently, the only time the map moves is when the user clicks an
+  /// autocomplete suggestion.
   Future<void> moveMapTo(LatLng position) async {
     double currentZoomeLevel = await mapController?.getZoomLevel() ?? 0;
     mapController?.animateCamera(
@@ -1581,18 +1606,183 @@ class GoogleMapsPageHelpers {
     );
   }
 
-  /// Given the string in the search bar, fetches a list of autocomplete
-  /// suggestions from the Google service.
   Future<List<Map<String, String>>?> getAutocompleteSuggestions({
     required String input,
     required NamedLatLng currentPosition,
+    required PlaceType placeTypeFilter,
   }) async {
-    if (input.trim().isEmpty) {
+    final String trimmedInput = input.trim();
+    if (trimmedInput.isEmpty) {
       return null;
     }
 
     try {
-      // 2. Set up the request
+      final gmaps.LatLng centerLatLng = gmaps.LatLng(
+        currentPosition.latLng.latitude,
+        currentPosition.latLng.longitude,
+      );
+
+      gmaps.CircleLiteral? locationBias;
+      if (mapController != null) {
+        final LatLngBounds visibleRegion = await mapController!
+            .getVisibleRegion();
+        final LatLng farLeft = visibleRegion.southwest;
+        final LatLng farRight = visibleRegion.northeast;
+
+        final double distanceInMeters = Geolocator.distanceBetween(
+          farLeft.latitude,
+          farLeft.longitude,
+          farLeft.latitude,
+          farRight.longitude,
+        );
+
+        locationBias = gmaps.CircleLiteral(
+          center: centerLatLng,
+          radius: distanceInMeters,
+        );
+      }
+
+      final bool isZipCode = RegExp(r'^\d{5}$').hasMatch(trimmedInput);
+      final List<String>? filterTypes = _getAutocompleteTypesForFilter(
+        placeTypeFilter,
+      );
+
+      final List<gmaps_places.AutocompletePrediction> combinedPredictions = [];
+
+      // Fire two parallel calls on a 5-digit input unless the filter is already
+      // using the '(regions)' bundle (in which case a second call would be
+      // identical).
+      final bool alreadyRegions =
+          filterTypes != null &&
+          filterTypes.length == 1 &&
+          filterTypes.first == '(regions)';
+
+      if (isZipCode && !alreadyRegions) {
+        // Since user entered zip code and PlaceType allows not only regions, we
+        // need two API calls
+        final gmaps_places.AutocompletionRequest regionRequest =
+            gmaps_places.AutocompletionRequest()
+              ..input = trimmedInput
+              ..locationBias = locationBias
+              ..types = const ['(regions)'];
+
+        final gmaps_places.AutocompletionRequest generalRequest =
+            gmaps_places.AutocompletionRequest()
+              ..input = trimmedInput
+              ..locationBias = locationBias;
+
+        if (filterTypes != null) {
+          generalRequest.types = filterTypes;
+        }
+
+        final List<gmaps_places.AutocompleteResponse> responses =
+            await Future.wait([
+              _service.getPlacePredictions(regionRequest),
+              _service.getPlacePredictions(generalRequest),
+            ]);
+
+        // Region/zip predictions first, followed by general filtered predictions
+        combinedPredictions
+          ..addAll(responses[0].predictions)
+          ..addAll(responses[1].predictions);
+      } else {
+        // Normal, single call to API
+        final gmaps_places.AutocompletionRequest request =
+            gmaps_places.AutocompletionRequest()
+              ..input = trimmedInput
+              ..locationBias = locationBias;
+
+        if (filterTypes != null) {
+          request.types = filterTypes;
+        }
+
+        final gmaps_places.AutocompleteResponse response = await _service
+            .getPlacePredictions(request);
+
+        combinedPredictions.addAll(response.predictions);
+      }
+
+      if (combinedPredictions.isEmpty) {
+        return <Map<String, String>>[];
+      }
+
+      final Set<String> seenPlaceIds = <String>{};
+      final List<Map<String, String>> results = [];
+
+      for (final gmaps_places.AutocompletePrediction p in combinedPredictions) {
+        // Deduplicate predictions across the two parallel calls
+        if (!seenPlaceIds.add(p.placeId)) {
+          continue;
+        }
+
+        // Post-filter using individual Google table types (since '(regions)' is
+        // never returned in p.types)
+        if (!_predictionMatchesPlaceType(p.types, placeTypeFilter)) {
+          continue;
+        }
+
+        results.add({'description': p.description, 'place_id': p.placeId});
+      }
+
+      return results;
+    } catch (e) {
+      if (kDebugMode) {
+        print('Error fetching autocomplete suggestions: $e');
+      }
+      return <Map<String, String>>[];
+    }
+  }
+
+  /// Maps PlaceType to valid Google Places Autocomplete request.types.
+  List<String>? _getAutocompleteTypesForFilter(PlaceType placeTypeFilter) {
+    switch (placeTypeFilter) {
+      case PlaceType.coordinates:
+        return null;
+      case PlaceType.address:
+        return const ['street_address', 'premise', 'subpremise'];
+      case PlaceType.locality:
+        // Using '(regions)' keeps cities, towns, and postal codes eligible.
+        return const ['(regions)'];
+    }
+  }
+
+  /// Post-filters predictions using the individual Google table types.
+  bool _predictionMatchesPlaceType(
+    List<String>? predictionTypes,
+    PlaceType placeTypeFilter,
+  ) {
+    if (predictionTypes == null || predictionTypes.isEmpty) {
+      return false;
+    }
+
+    switch (placeTypeFilter) {
+      case PlaceType.coordinates:
+        return true;
+      case PlaceType.address:
+        return predictionTypes.contains('street_address') ||
+            predictionTypes.contains('premise') ||
+            predictionTypes.contains('subpremise');
+      case PlaceType.locality:
+        return predictionTypes.contains('locality') ||
+            predictionTypes.contains('sublocality') ||
+            predictionTypes.contains('postal_code') ||
+            predictionTypes.contains('administrative_area_level_1') ||
+            predictionTypes.contains('administrative_area_level_2') ||
+            predictionTypes.contains('country');
+    }
+  }
+
+  /// Given the string in the search bar, fetches a list of autocomplete
+  /// suggestions from the Google service.
+  Future<List<Map<String, String>>?> getAutocompleteSuggestions2({
+    required String input,
+    required NamedLatLng currentPosition,
+    required PlaceType placeTypeFilter,
+  }) async {
+    if (input.trim().isEmpty) {
+      return null;
+    }
+    try {
       final request = gmaps_places.AutocompletionRequest()..input = input;
       final gmaps.LatLng centerLatLng = gmaps.LatLng(
         currentPosition.latLng.latitude,
@@ -1615,21 +1805,20 @@ class GoogleMapsPageHelpers {
 
         request.locationBias = gmaps.CircleLiteral(
           center: centerLatLng,
-          radius: distanceInMeters, // 50,000 meters = 50 km (approx. the size of Atlantic County and surroundings)
+          radius: distanceInMeters,
         );
       }
 
-      // 3. THE MAGIC FIX: If the input is a 5-digit number, force it to search
-      //    cities/regions.
+      // If user enters a 5 digit number, we assume it is a zip code and only
+      // look for regions, which includes zip codes.
       if (RegExp(r'^\d{5}$').hasMatch(input.trim())) {
         request.types = ['(regions)'];
       }
 
-      // 4. Await the modern Promise! getPlacePredictions now returns a
-      // JSPromise that resolves to an AutocompleteResponse
-      final gmaps_places.AutocompleteResponse response =
-          // await (service.getPlacePredictions(request) as JSPromise).toDart;
-          await _service.getPlacePredictions(request);
+      //THIS IS WHERE I NEED TO ADD THE STUFF TO INCORPORATE PLACETYPE, with placeTypeFilter.
+
+      final gmaps_places.AutocompleteResponse response = await _service
+          .getPlacePredictions(request);
 
       // If no response or no predictions, return empty list
       if (response.predictions.isEmpty) {
@@ -1654,8 +1843,8 @@ class GoogleMapsPageHelpers {
     }
   }
 
-  /// Utility method to convert [placeId] from google autocomplete service to
-  /// latitude and longitude
+  /// Method to convert [placeId] from google autocomplete service to latitude
+  /// and longitude
   static Future<LatLng?> getLatLngFromPlaceId(String placeId) async {
     if (kDebugMode) {
       print(
@@ -1778,7 +1967,10 @@ class GoogleMapsPageHelpers {
     return null;
   }
 
-  /// Utility method to convert a [LatLng] to an actual address, [NamedLatLng]
+  /// Method to convert a [LatLng] to an actual address, [NamedLatLng], taking
+  /// into account the [PlaceType] filter.  This method is called, for instance,
+  /// when a user taps a place on the map or when there is a place already
+  /// selected and then the user changes the [PlaceType] filter app setting.
   static Future<NamedLatLng> getNamedLatLngFromLatLng(
     LatLng position,
     PlaceType placeTypeFilter,
@@ -1919,5 +2111,21 @@ class GoogleMapsPageHelpers {
     }
     final NamedLatLng result = NamedLatLng.fromUnnamedLatLng(latLng: position);
     return result;
+  }
+}
+
+/// Global class with static fields that tracks frames built by the Flutter
+/// architecture.  This is primarily intended to be used in print() calls for
+/// easier debugging.
+abstract final class LayoutFrameTracker {
+  static int frame = 0;
+  static bool _hooked = false;
+
+  static void ensureInstalled() {
+    if (!kDebugMode || _hooked) return;
+    _hooked = true;
+    SchedulerBinding.instance.addPersistentFrameCallback((_) {
+      frame++;
+    });
   }
 }

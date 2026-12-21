@@ -22,6 +22,7 @@ void main() {
   // initialize SavedAppSettingsNot().
   WidgetsFlutterBinding.ensureInitialized();
   savedSettings = AppSettingsNot();
+  LayoutFrameTracker.ensureInstalled();
   runApp(const MyApp());
 }
 

@@ -1,4 +1,36 @@
 # Daily log
+## 2026-12-21
+### Completed:
+- Location button row is now sometimes a row.  There was no bug.  The
+  text inside the buttons just made it such that they needed a total of more
+  than 600px in width, but the parent RowToColumnRenderWidget had a max row
+  width of 600px.
+- Added degub printing logic to RowToColumnRenderWidget so that it only prints
+  when kDebugMode is true AND when something meaningful has changed.  Also added
+  debugLabel for children of that render object so that the debugLabel prints
+  from inside the parent render object making console logs easier to track.
+I am goint to now implement a visual indicator for date selected AND ALSO add
+scrubbing.
+
+## 2026-12-17
+Still to do:
+### location_selection_route
+- PlaceType setting is now integrated into the tap process as well as what
+  happens when you change the setting.  It is NOT YET integrated into search
+  result, however.
+### chart_route
+- I should probably add some visual indicator to the annual heat map that shows
+  the date selected.   Otherwise, it is a little hard to tell.
+- The location buttons are currently laying out in a column all the time.  Why
+  is that?
+### globe_widget
+- Add the hourly labels.
+
+  Completed: integrated PlaceType setting into tap search bar as well and added
+  visual indication of search setting to remind/explain to users when they'reR
+  typing.
+
+
 # 2026-12-16
 Changing the PlaceType filter now correctly updates the saved default and the
 currently viewed location, regardless of whether they are currently the same.

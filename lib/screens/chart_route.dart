@@ -166,11 +166,13 @@ class ScrollableChartPageContent extends StatelessWidget {
           columnSpacing: 10,
           children: [
             FlexibleSometimesWidget.minMax(
+              key: ValueKey('YearlyChartWindow'),
               rowColumnCutoffWidth: 400,
               maxWidthRow: 600,
               child: const YearlyChartWindow(),
             ),
             FlexibleSometimesWidget.minMax(
+              key: ValueKey('AzimuthChartWindow'),
               rowColumnCutoffWidth: 400,
               maxWidthRow: 600,
               child: const AzimuthChartWindow(),

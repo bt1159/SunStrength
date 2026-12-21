@@ -4,6 +4,7 @@ import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 import '../models/helpers.dart';
 import '../models/main_notifiers.dart';
@@ -18,7 +19,7 @@ import 'chart_route.dart';
 /// this app is choosing between two different types of widget trees to return.
 ///
 /// {@endtemplate}
-class LocationSelectionRoute extends StatelessWidget {
+class LocationSelectionRoute extends StatefulWidget {
   /// {@macro LocationSelectionRoute}
   const LocationSelectionRoute({super.key, this.isInitialLoad = false});
 
@@ -33,13 +34,34 @@ class LocationSelectionRoute extends StatelessWidget {
   final bool isInitialLoad;
 
   @override
+  State<LocationSelectionRoute> createState() => _LocationSelectionRouteState();
+}
+
+class _LocationSelectionRouteState extends State<LocationSelectionRoute> {
+  /// {@macro placeTypeExpansibleCont}
+  ///
+  /// The controller is actually instantiated and maintained in this state
+  /// object.
+  final ExpansibleController placeTypeExpansibleCont = ExpansibleController();
+
+  @override
+  void dispose() {
+    placeTypeExpansibleCont.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return CNP<MapInteractivityNot>(
       create: (context) => MapInteractivityNot(true),
-      builder: (context, child) => isInitialLoad
+      builder: (context, child) => widget.isInitialLoad
           ? Scaffold(
               appBar: const LocationAppBar(),
-              endDrawer: const MainScaffoldDrawer(),
+              endDrawer: PointerInterceptor(
+                child: MainScaffoldDrawer(
+                  placeTypeExpansibleCont: placeTypeExpansibleCont,
+                ),
+              ),
               onEndDrawerChanged: (bool isOpened) {
                 if (isOpened) {
                   context.read<MapInteractivityNot>().value = false;
@@ -51,11 +73,18 @@ class LocationSelectionRoute extends StatelessWidget {
                   });
                 }
               },
-              body: const LocationSelectionBody(isInitialLoad: true),
+              body: LocationSelectionBody(
+                isInitialLoad: true,
+                placeTypeExpansibleCont: placeTypeExpansibleCont,
+              ),
             )
           : Scaffold(
               appBar: const LocationAppBar(),
-              endDrawer: const MainScaffoldDrawer(),
+              endDrawer: PointerInterceptor(
+                child: MainScaffoldDrawer(
+                  placeTypeExpansibleCont: placeTypeExpansibleCont,
+                ),
+              ),
               onEndDrawerChanged: (bool isOpened) {
                 if (isOpened) {
                   context.read<MapInteractivityNot>().value = false;
@@ -67,7 +96,9 @@ class LocationSelectionRoute extends StatelessWidget {
                   });
                 }
               },
-              body: const LocationSelectionBody(),
+              body: LocationSelectionBody(
+                placeTypeExpansibleCont: placeTypeExpansibleCont,
+              ),
             ),
     );
   }
@@ -80,10 +111,17 @@ class LocationSelectionRoute extends StatelessWidget {
 /// {@endtemplate}
 class LocationSelectionBody extends StatefulWidget {
   /// {@macro LocationSelectionBody}
-  const LocationSelectionBody({super.key, this.isInitialLoad = false});
+  const LocationSelectionBody({
+    super.key,
+    this.isInitialLoad = false,
+    required this.placeTypeExpansibleCont,
+  });
 
   /// {@macro isInitialized}
   final bool isInitialLoad;
+
+  /// {@macro placeTypeExpansibleCont}
+  final ExpansibleController placeTypeExpansibleCont;
 
   @override
   State<LocationSelectionBody> createState() => _LocationSelectionBodyState();
@@ -112,6 +150,9 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
 
   /// Tracks whether an autocomplete suggestion selection is currently in flight
   bool _isSelectingSuggestion = false;
+
+  /// Trackes whether the search bar is currently in focus.
+  bool _isSearchFocused = false;
 
   /// Local storage reference for [AppSettingsNot].  This local variable is set
   /// in [didChangeDependencies].  In that method, there is a check to make sure
@@ -147,7 +188,8 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
 
   /// Updates location-tracking variable to new location and triggers an update
   /// of the map marker.  The new location will be sent to the chart settings
-  /// notifier if the user clicks the button to generate solar chart.
+  /// notifier if the user clicks the button to generate solar chart.  This
+  /// method does NOT, however, cause the map to pan.  That is done seperately.
   ///
   /// Note: this method does NOT call setState.  That way, it can be called from
   /// within initState when the user's default location is applied, if one
@@ -205,10 +247,10 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
     }
   }
 
- /// Method called when [AppSettingsNot] notifies this state object of a change.
- /// In practice, the only change we care about is the [PlaceType] filter.  If
- /// that has changed, this method uses internal logic to decide if a new
- /// location needs to be set
+  /// Method called when [AppSettingsNot] notifies this state object of a change.
+  /// In practice, the only change we care about is the [PlaceType] filter.  If
+  /// that has changed, this method uses internal logic to decide if a new
+  /// location needs to be set
   void _onAppSettingsChanged() {
     final PlaceType newPlaceType =
         _appSettingsNot?.value?.placeType ?? PlaceType.address;
@@ -237,9 +279,9 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
     }
   }
 
-/// Overriden for two reasons: set initial map location according to user's
-/// default location settings and, widget.isInitialLoad, show the help dialog
-/// box
+  /// Overriden for two reasons: set initial map location according to user's
+  /// default location settings and, widget.isInitialLoad, show the help dialog
+  /// box
   @override
   void initState() {
     super.initState();
@@ -269,8 +311,8 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
     }
   }
 
-/// Overriden to store new value of [AppSettingsNot] and then subscribe to
-/// changes
+  /// Overriden to store new value of [AppSettingsNot] and then subscribe to
+  /// changes
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -283,12 +325,12 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
     }
   }
 
-/// Override to dispose of [_searchController], trigger dispose method of
-/// [_googleMapsPageHelpers], and remove the listener from
-/// [_appSettingsNot]
-/// 
-/// See also:
-/// * [GoogleMapsPageHelpers.dispose]
+  /// Override to dispose of [_searchController], trigger dispose method of
+  /// [_googleMapsPageHelpers], and remove the listener from
+  /// [_appSettingsNot]
+  ///
+  /// See also:
+  /// * [GoogleMapsPageHelpers.dispose]
   @override
   void dispose() {
     _searchController.dispose();
@@ -355,88 +397,138 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
             elevation: 4,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8.0),
-              child: TypeAheadField<Map<String, dynamic>>(
-                controller: _searchController,
-                builder: (context, controller, focusNode) {
-                  return TextField(
-                    controller: controller,
-                    focusNode: focusNode,
-                    decoration: const InputDecoration(
-                      hintText: 'Search address or city...',
-                      border: InputBorder.none,
-                      icon: Icon(Icons.search),
-                    ),
-                  );
-                },
-                suggestionsCallback: (search) =>
-                    _googleMapsPageHelpers.getAutocompleteSuggestions(
+              child: PointerInterceptor(
+                child: TypeAheadField<Map<String, dynamic>>(
+                  controller: _searchController,
+                  builder: (context, controller, focusNode) => StatefulBuilder(
+                    builder: (context, setTextFieldState) {
+                      return Focus(
+                        onFocusChange: (hasFocus) => setTextFieldState(
+                          () => _isSearchFocused = hasFocus,
+                        ),
+                        child: TextField(
+                          controller: controller,
+                          focusNode: focusNode,
+                          textAlignVertical: TextAlignVertical.center,
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: 'Search address or city...',
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 12,
+                            ),
+                            border: InputBorder.none,
+                            prefixIcon: Icon(Icons.search),
+                            suffixIcon: _isSearchFocused
+                                ? Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        alignment: Alignment.center,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                        ),
+                                        child: ElevatedButton(
+                                          onPressed: () {
+                                            Scaffold.of(context)
+                                                .openEndDrawer();
+                                            widget.placeTypeExpansibleCont
+                                                .expand();
+                                          },
+                                          child: Text(
+                                            'Search: '
+                                            '${_appSettingsNot?.value?.placeType.levelDescription}',
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                : null,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  suggestionsCallback: (search) {
+                    final PlaceType placeTypeFilter =
+                        _appSettingsNot?.value?.placeType ?? PlaceType.address;
+                    return _googleMapsPageHelpers.getAutocompleteSuggestions(
                       input: search,
                       currentPosition: _currentPosition,
+                      placeTypeFilter: placeTypeFilter,
+                    );
+                  },
+                  decorationBuilder: (context, child) => PointerInterceptor(
+                    child: Material(
+                      elevation: 4,
+                      borderRadius: BorderRadius.circular(8),
+                      child: child,
                     ),
-                itemBuilder: (context, suggestion) {
-                  return ListTile(
-                    leading: const Icon(Icons.location_on),
-                    title: Text(suggestion['description']!),
-                  );
-                },
-                onSelected: (suggestion) async {
-                  try {
-                    _isSelectingSuggestion = true;
-                    final int thisRequestToken = ++_selectionRequestToken;
-                    if (kDebugMode) {
-                      print('Running TypeAheadField.onSelected');
-                    }
-                    _searchController.text = suggestion['description']!;
+                  ),
+                  itemBuilder: (context, suggestion) {
+                    return ListTile(
+                      leading: const Icon(Icons.location_on),
+                      title: Text(suggestion['description']!),
+                    );
+                  },
+                  onSelected: (suggestion) async {
+                    try {
+                      _isSelectingSuggestion = true;
+                      final int thisRequestToken = ++_selectionRequestToken;
+                      if (kDebugMode) {
+                        print('Running TypeAheadField.onSelected');
+                      }
+                      _searchController.text = suggestion['description']!;
 
-                    if (kDebugMode) {
-                      print(
-                        'In TypeAheadField.onSelected, about to call and await _getLatLngFromPlaceId()',
-                      );
-                    }
-                    LatLng? targetCoordinates =
-                        await GoogleMapsPageHelpers.getLatLngFromPlaceId(
-                          suggestion['place_id']!,
-                        );
-                    if (kDebugMode) {
-                      print(
-                        'In TypeAheadField.onSelected, just got back response from _getLatLngFromPlaceId(), targetCoordinates: $targetCoordinates',
-                      );
-                    }
-                    if (targetCoordinates != null) {
-                      final NamedLatLng newLocation = NamedLatLng.fromLatLng(
-                        latLng: targetCoordinates,
-                        name: _searchController.text,
-                      );
                       if (kDebugMode) {
                         print(
-                          'In TypeAheadField.onSelected, targetCoordinates received were NOT null',
+                          'In TypeAheadField.onSelected, about to call and await _getLatLngFromPlaceId()',
                         );
                       }
-                      if (!mounted ||
-                          _selectionRequestToken != thisRequestToken) {
-                        return;
-                      }
-                      _updateMarkerAndSetState(newLocation);
-                      _lastTappedPosition = targetCoordinates;
-                      await _googleMapsPageHelpers.moveMapTo(
-                        targetCoordinates,
-                      ); //This is actually async, does that matter?
+                      LatLng? targetCoordinates =
+                          await GoogleMapsPageHelpers.getLatLngFromPlaceId(
+                            suggestion['place_id']!,
+                          );
                       if (kDebugMode) {
                         print(
-                          'In TypeAheadField.onSelected, just triggered _updateMarker and _moveMapTo',
+                          'In TypeAheadField.onSelected, just got back response from _getLatLngFromPlaceId(), targetCoordinates: $targetCoordinates',
                         );
                       }
-                    } else {
-                      if (kDebugMode) {
-                        print(
-                          'In TypeAheadField.onSelected, targetCoordinates received were null',
+                      if (targetCoordinates != null) {
+                        final NamedLatLng newLocation = NamedLatLng.fromLatLng(
+                          latLng: targetCoordinates,
+                          name: _searchController.text,
                         );
+                        if (kDebugMode) {
+                          print(
+                            'In TypeAheadField.onSelected, targetCoordinates received were NOT null',
+                          );
+                        }
+                        if (!mounted ||
+                            _selectionRequestToken != thisRequestToken) {
+                          return;
+                        }
+                        _updateMarkerAndSetState(newLocation);
+                        _lastTappedPosition = targetCoordinates;
+                        await _googleMapsPageHelpers.moveMapTo(
+                          targetCoordinates,
+                        );
+                        if (kDebugMode) {
+                          print(
+                            'In TypeAheadField.onSelected, just triggered _updateMarker and _moveMapTo',
+                          );
+                        }
+                      } else {
+                        if (kDebugMode) {
+                          print(
+                            'In TypeAheadField.onSelected, targetCoordinates received were null',
+                          );
+                        }
                       }
+                    } finally {
+                      _isSelectingSuggestion = false;
                     }
-                  } finally {
-                    _isSelectingSuggestion = false;
-                  }
-                },
+                  },
+                ),
               ),
             ),
           ),
@@ -449,80 +541,84 @@ class _LocationSelectionBodyState extends State<LocationSelectionBody> {
           child: Center(
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: 400),
-              child: SizedBox(
-                width: double.infinity,
-                child: DecoratedBox(
-                  decoration: ShapeDecoration(
-                    shape: const StadiumBorder(),
-                    shadows: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 1.0),
-                        blurRadius: 12,
-                        spreadRadius: 1,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor:
-                          Theme.of(context).brightness == Brightness.dark
-                          ? Theme.of(context).colorScheme.onPrimary
-                          : Theme.of(context).colorScheme.primary,
-                      foregroundColor:
-                          Theme.of(context).brightness == Brightness.dark
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(context).colorScheme.onPrimary,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 16,
-                        horizontal: 24,
-                      ),
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  shape: const StadiumBorder(),
+                  shadows: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 1.0),
+                      blurRadius: 12,
+                      spreadRadius: 1,
+                      offset: const Offset(0, 4),
                     ),
-                    onPressed: () {
-                      context.read<MapInteractivityNot>().value = false;
-                      if (kDebugMode) {
-                        print("Proceeding with coordinates: $_currentPosition");
-                      }
-                      context
-                          .read<ChartSettingsNot>()
-                          .updateCurrentChartSettings(
-                            newLocation: _currentPosition,
+                  ],
+                ),
+                child: PointerInterceptor(
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor:
+                            Theme.of(context).brightness == Brightness.dark
+                            ? Theme.of(context).colorScheme.onPrimary
+                            : Theme.of(context).colorScheme.primary,
+                        foregroundColor:
+                            Theme.of(context).brightness == Brightness.dark
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.onPrimary,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 16,
+                          horizontal: 24,
+                        ),
+                      ),
+                      onPressed: () {
+                        context.read<MapInteractivityNot>().value = false;
+                        if (kDebugMode) {
+                          print(
+                            "Proceeding with coordinates: $_currentPosition",
                           );
-                      if (kDebugMode) {
-                        print(
-                          "Just finished updating current location CurrentChartSettingsNotifier.  About to pop or push",
-                        );
-                      }
-                      // If user came from heat map to change location, pop.  If user came here because no saved location, push (or replace?)
-                      if (widget.isInitialLoad) {
-                        Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(
-                            builder: (_) => const ChartPageRoute(),
-                          ),
-                        );
-                      } else {
-                        Navigator.of(context).pop();
-                      }
-                      if (kDebugMode) {
-                        print("Just triggerred an navigator route change");
-                      }
-                      if (context
-                              .read<AppSettingsNot>()
-                              .value
-                              ?.defaultLocation ==
-                          null) {
-                        context.read<AppSettingsNot>().updateLocation(
-                          _currentPosition,
-                        );
-                      }
-                    },
-                    child: const Text(
-                      "Get Sun Strength",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.3,
+                        }
+                        context
+                            .read<ChartSettingsNot>()
+                            .updateCurrentChartSettings(
+                              newLocation: _currentPosition,
+                            );
+                        if (kDebugMode) {
+                          print(
+                            "Just finished updating current location CurrentChartSettingsNotifier.  About to pop or push",
+                          );
+                        }
+                        // If user came from heat map to change location, pop.  If user came here because no saved location, push (or replace?)
+                        if (widget.isInitialLoad) {
+                          Navigator.of(context).pushReplacement(
+                            MaterialPageRoute(
+                              builder: (_) => const ChartPageRoute(),
+                            ),
+                          );
+                        } else {
+                          Navigator.of(context).pop();
+                        }
+                        if (kDebugMode) {
+                          print("Just triggerred an navigator route change");
+                        }
+                        if (context
+                                .read<AppSettingsNot>()
+                                .value
+                                ?.defaultLocation ==
+                            null) {
+                          context.read<AppSettingsNot>().updateLocation(
+                            _currentPosition,
+                          );
+                        }
+                      },
+                      child: const Text(
+                        "Get Sun Strength",
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.3,
+                        ),
                       ),
                     ),
                   ),
@@ -545,10 +641,10 @@ class LocationAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// {@macro LocationAppBar}
   const LocationAppBar({super.key});
 
-/// Method that dispalys help dialog box in this route.  Defined here as a
-/// static function so that it can be called by
-/// [_LocationSelectionBodyState.initState] if
-/// [LocationSelectionBody.isInitialLoad] is true.
+  /// Method that dispalys help dialog box in this route.  Defined here as a
+  /// static function so that it can be called by
+  /// [_LocationSelectionBodyState.initState] if
+  /// [LocationSelectionBody.isInitialLoad] is true.
   static Future<void> showLocationHelpDialog(BuildContext context) async {
     if (kDebugMode) {
       print('about to set MatInteractivityNot.value to false');
@@ -563,20 +659,22 @@ class LocationAppBar extends StatelessWidget implements PreferredSizeWidget {
         child: Center(
           child: GestureDetector(
             onTap: () {},
-            child: AlertDialog(
-              title: const Text('Welcome to TrueUV!'),
-              content: SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: 600),
-                  child: const InformationPageTextLocation(),
+            child: PointerInterceptor(
+              child: AlertDialog(
+                title: const Text('Welcome to TrueUV!'),
+                content: SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: 600),
+                    child: const InformationPageTextLocation(),
+                  ),
                 ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    child: const Text('Ok'),
+                  ),
+                ],
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Ok'),
-                ),
-              ],
             ),
           ),
         ),

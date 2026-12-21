@@ -123,66 +123,72 @@ class LocationButtonRow extends StatelessWidget {
           key: ValueKey('LocationButtonRow'),
           rowMainAxisSize: MainAxisSize.min,
           rowSpacing: 20,
-          rowCrossAxisAlignment: CrossAxisAlignment.start,
+          rowCrossAxisAlignment: CrossAxisAlignment.center,
           columnMainAxisSize: MainAxisSize.min,
           columnCrossAxisAlignment: CrossAxisAlignment.center,
           columnSpacing: 5,
           children: [
-            ElevatedButton(
-              key: ValueKey('Save as default location button'),
-              onPressed:
-                  (context.read<AppSettingsNot>().value?.defaultLocation ==
-                          currentChartSettingsNotifier.value?.location ||
-                      currentChartSettingsNotifier.value?.location == null)
-                  ? null
-                  : () async {
-                      await context.read<AppSettingsNot>().updateLocation(
-                        currentChartSettingsNotifier.value!.location,
-                      );
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: const Text('Location saved as default'),
-                            behavior: SnackBarBehavior.floating,
-                            duration: const Duration(seconds: 2),
-                            width:
-                                200, // Narrows the width to look like a toast
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                        );
-                      }
-                    },
-              child: const Text('Save as default location'),
-            ),
-            ElevatedButton(
-              key: ValueKey('Change location button'),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const LocationSelectionRoute(),
-                ),
-              ),
-              child: Text('Change location'),
-            ),
-            Selector<AppSettingsNot, NamedLatLng?>(
-              key: ValueKey('Reset chart to default location button, wrapped'),
-              selector: (_, savedSettingsNotifier) =>
-                  savedSettingsNotifier.value?.defaultLocation,
-              builder: (context, defaultLocation, child) => ElevatedButton(
+            RowToColumnDebugLabelWrapper(
+              debugLabel: 'Save as default location button',
+              child: ElevatedButton(
                 onPressed:
-                    (defaultLocation == null ||
-                        currentChartSettingsNotifier.value?.location ==
-                            defaultLocation)
+                    (context.read<AppSettingsNot>().value?.defaultLocation ==
+                            currentChartSettingsNotifier.value?.location ||
+                        currentChartSettingsNotifier.value?.location == null)
                     ? null
-                    : () => currentChartSettingsNotifier
-                          .updateCurrentChartSettings(
-                            newLocation: context
-                                .read<AppSettingsNot>()
-                                .value!
-                                .defaultLocation,
-                          ),
-                child: Text('Reset chart to default location'),
+                    : () async {
+                        await context.read<AppSettingsNot>().updateLocation(
+                          currentChartSettingsNotifier.value!.location,
+                        );
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: const Text('Location saved as default'),
+                              behavior: SnackBarBehavior.floating,
+                              duration: const Duration(seconds: 2),
+                              width:
+                                  200, // Narrows the width to look like a toast
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                child: const Text('Save as default location'),
+              ),
+            ),
+            RowToColumnDebugLabelWrapper(
+              debugLabel: 'Change location button',
+              child: ElevatedButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const LocationSelectionRoute(),
+                  ),
+                ),
+                child: Text('Change location'),
+              ),
+            ),
+            RowToColumnDebugLabelWrapper(
+              debugLabel: 'Reset to default location button, wrapped',
+              child: Selector<AppSettingsNot, NamedLatLng?>(
+                selector: (_, savedSettingsNotifier) =>
+                    savedSettingsNotifier.value?.defaultLocation,
+                builder: (context, defaultLocation, child) => ElevatedButton(
+                  onPressed:
+                      (defaultLocation == null ||
+                          currentChartSettingsNotifier.value?.location ==
+                              defaultLocation)
+                      ? null
+                      : () => currentChartSettingsNotifier
+                            .updateCurrentChartSettings(
+                              newLocation: context
+                                  .read<AppSettingsNot>()
+                                  .value!
+                                  .defaultLocation,
+                            ),
+                  child: Text('Reset to default location'),
+                ),
               ),
             ),
           ],
