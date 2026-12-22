@@ -63,7 +63,7 @@ import 'main_notifiers.dart';
 const kDebugMode = true;
 
 /// Setting that defines how many data points will be calculated for each day.
-const dataPointsPerDay = 96;
+const int dataPointsPerDay = 96;
 
 /// Plenty of accuracy to define list of leap years
 bool isLeapYear(int y) => (y % 4 == 0) && (y % 100 != 0 || y % 400 == 0);
@@ -294,6 +294,9 @@ class ChartSettings {
 
   bool syncRequired({required SyncedSettings settingsToSync}) =>
       year != settingsToSync.year;
+
+  double get lat => location.latitude;
+  double get lon => location.longitude;
 
   @override
   bool operator ==(Object other) {
@@ -617,11 +620,11 @@ final List<NamedColorMap> namedColorMaps = [
 final tz.TZDateTime date0J2000 = tz.TZDateTime.utc(2000, 1, 1, 12, 0, 0);
 
 /// {@template OrbSolInputs}
-/// 
+///
 /// Object that contains all the inputs to run this app's core calculation and
 /// generate a List of [OrbSolValues].  This object can then be used to test for
 /// equality so that the gigantic list itself doesn't need to be.
-/// 
+///
 /// {@endtemplate}
 class OrbSolInputs {
   /// {@macro OrbSolInputs}
@@ -634,12 +637,62 @@ class OrbSolInputs {
     required this.year,
   });
 
+  OrbSolInputs.fromChartSettings({required this.k, required ChartSettings chartSettings}) :
+  h = chartSettings.h,
+  lat = chartSettings.lat,
+  lon = chartSettings.lon,
+  timeZone = chartSettings.timeZone,
+  year = chartSettings.year;
+
+  OrbSolInputs newK(double k) => OrbSolInputs(
+    k: k,
+    h: h,
+    lat: lat,
+    lon: lon,
+    timeZone: timeZone,
+    year: year,
+  );
+  OrbSolInputs newChartSettings(ChartSettings chartSettings) => OrbSolInputs(
+    k: k,
+    h: chartSettings.h,
+    lat: chartSettings.lat,
+    lon: chartSettings.lon,
+    timeZone: chartSettings.timeZone,
+    year: chartSettings.year,
+  );
+
   final double k;
   final double h;
   final num lat;
   final num lon;
   final tz.Location timeZone;
   final int year;
+
+  // Need a way to compare to determine if all match, only k is different, or more stuff is different
+
+  @override
+  bool operator ==(Object other) {
+    return other is OrbSolInputs &&
+        other.k == k &&
+        other.h == h &&
+        other.lat == lat &&
+        other.lon == lon &&
+        other.timeZone == timeZone &&
+        other.year == year;
+  }
+
+  @override
+  int get hashCode => Object.hash(k, h, lat, lon, timeZone, year);
+
+  bool anyNonKDifference(ChartSettings? chartSettings) =>
+      chartSettings == null ||
+      chartSettings.lat != lat ||
+      chartSettings.lon != lon ||
+      chartSettings.year != year ||
+      chartSettings.timeZone != timeZone ||
+      chartSettings.h != h;
+
+  bool kDifferent(double otherK) => otherK != k;
 }
 
 /// {@template OrbSolValues} The final solar strength and all the supporting
@@ -785,13 +838,31 @@ class OrbSolValues {
   ]);
 }
 
+/// {@template OrbSolInputsAndOutputs}
+///
+/// Wrapper class that combines the inputs and the outputs for the core values
+/// of this app's calculation.
+///
+/// {@endtemplate}
 class OrbSolInputsAndOutputs {
-  const (OrbSo)
-}
+  /// {@macro OrbSolInputsAndOutputs}
+  const OrbSolInputsAndOutputs({required this.outputs, required this.inputs});
+
+  final List<OrbSolValues> outputs;
+  final OrbSolInputs inputs;
+
+  @override
+  bool operator ==(Object other) {
+    return other is OrbSolInputsAndOutputs && other.inputs == inputs && outputs.equals(other.outputs);    
+  }
+
+  @override  
+  int get hashCode => Object.hash(inputs, outputs);
+
+  bool quickEquals(Object other) => other is OrbSolInputsAndOutputs && other.inputs == inputs && identityHashCode(outputs) == identityHashCode(other.outputs);
 
 
-extension ListInputs on List<OrbSolValues> {
-  ({int year, int listIdentity, int dayIndex}) get inputRecord => ();
+  
 }
 
 /// {@template ImagePainter}

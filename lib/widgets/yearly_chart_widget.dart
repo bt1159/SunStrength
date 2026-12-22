@@ -37,76 +37,30 @@ class _YearlyChartState extends State<YearlyChart> {
   int ticks = DateTime.now().millisecondsSinceEpoch;
   late final ValueNotifier<TooltipInfo?> _tooltipNotifier;
   int? _lastSelectedDayIndex;
-  ({int year, int listIdentity, int dayIndex})? _lastAppliedSelection;
-
-  /// This method's purpose is two-fold: 1) update the value of [_tooltipNotifier] and return the single day's [OrbSolValues], which is then sent to azimuth chart if this chart is clicked.
-  List<OrbSolValues> _handleChartHover(
-    Offset chartTextLocalPosition,
-    Size chartSize,
-    List<OrbSolValues> orbitAndSolarValuesList,
-    tz.Location timeZone,
-    int year,
-  ) {
-    final double x = chartTextLocalPosition.dx;
-    final double y = chartTextLocalPosition.dy;
-    final int nDays = isLeapYear(year) ? 366 : 365;
-
-    // Calculate grid cell dimensions dynamically based on current layout size
-    final double pxWidth = chartSize.width / nDays;
-    final double pxHeight = chartSize.height / dataPointsPerDay;
-
-    // Determine the exact row and column indices
-    final int dayIndex = (x / pxWidth).floor().clamp(0, nDays - 1);
-    final int timeIndex =
-        (dataPointsPerDay - 1) -
-        (y / pxHeight).floor().clamp(0, dataPointsPerDay - 1);
-    // Look up data parameters safely.  First index is day, then time
-    final List<OrbSolValues> osSingleDay = orbitAndSolarValuesList.sublist(
-      dayIndex * dataPointsPerDay,
-      (dayIndex + 1) * dataPointsPerDay + 1, //I am adding one here so that a day's data contains the data from today at midnight until (and including) tomorrow at midnight.
-    );
-    final double value =
-        osSingleDay[timeIndex].solarStrengthsLocalRelativeToGlobalMax;
-    final int datetimeDelta =
-        (((dayIndex * 24 * 60) + 15 * timeIndex) * 60 * 1000);
-    final tz.TZDateTime hoverDateTimeRaw = tz.TZDateTime(
-      timeZone,
-      year,
-    ).add(Duration(milliseconds: datetimeDelta));
-    String timeZoneName = hoverDateTimeRaw.timeZoneName;
-    if (timeZoneName.length > 3) {
-      timeZoneName = '';
-    }
-    _tooltipNotifier.value = (
-      hoverBoxPosition:
-          chartTextLocalPosition +
-          MouseFollowingTooltipDelegate.toolTipFormattingOffset,
-      tooltipText12:
-          '${DateFormat('d MMM yyyy h:mm a').format(hoverDateTimeRaw)} $timeZoneName\nStrength: ${(value * 100).toStringAsFixed(0)}%',
-      tooltipText24:
-          '${DateFormat('d MMM yyyy HH:mm').format(hoverDateTimeRaw)} $timeZoneName\nStrength: ${(value * 100).toStringAsFixed(0)}%',
-    );
-    return osSingleDay;
-  }
+  int? _lastSelectedTimeIndex;
+  OrbSolInputs? _lastAppliedInputs;
 
   /// Method that takes the current pointer's dx and the width of the chart and
   /// updates [DayDataNot.value] accordingly.
-  void updatedSelectedDayFromDx({
+  void updatedSelectedDayFromClickDrag({
     required double dx,
     required double plotWidth,
     required List<OrbSolValues> orbitAndSolarValuesList,
-    required int year,
+    required OrbSolInputs orbSolInputs,
   }) {
+    _hideTooltip();
     if (plotWidth <= 0 || orbitAndSolarValuesList.isEmpty) return;
 
-    final int nDays = isLeapYear(year) ? 366 : 365;
+    final int nDays = isLeapYear(orbSolInputs.year) ? 366 : 365;
     final double pxPerDay = plotWidth / nDays;
     final int dayIndex = (dx / pxPerDay).floor().clamp(0, nDays - 1);
 
-    final ({int year, int listIdentity, int dayIndex}) currentAppliedSelection = (year: year, listIdentity: identityHashCode(orbitAndSolarValuesList))
-
-    if (dayIndex == _lastSelectedDayIndex) return;
+    if (dayIndex == _lastSelectedDayIndex &&
+        orbSolInputs == _lastAppliedInputs) {
+      return;
+    }
     _lastSelectedDayIndex = dayIndex;
+    _lastAppliedInputs = orbSolInputs;
 
     final int start = (dayIndex * dataPointsPerDay).clamp(
       0,
@@ -120,6 +74,70 @@ class _YearlyChartState extends State<YearlyChart> {
     context.read<DayDataNot>().value = orbitAndSolarValuesList.sublist(
       start,
       end,
+    );
+  }
+
+  void updatedToolTipFromHover({
+    required Offset localPosition,
+    required Size plotSize,
+    required List<OrbSolValues> orbitAndSolarValuesList,
+    required OrbSolInputs orbSolInputs,
+  }) {
+    if (plotSize.width <= 0 || orbitAndSolarValuesList.isEmpty) return;
+
+    final int nDays = isLeapYear(orbSolInputs.year) ? 366 : 365;
+    final double pxPerDay = plotSize.width / nDays;
+    final double pxHeight = plotSize.height / dataPointsPerDay;
+    final int dayIndex = (localPosition.dx / pxPerDay).floor().clamp(
+      0,
+      nDays - 1,
+    );
+    final int timeIndex =
+        (dataPointsPerDay - 1) -
+        (localPosition.dy / pxHeight).floor().clamp(0, dataPointsPerDay - 1);
+
+    if (dayIndex == _lastSelectedDayIndex &&
+        timeIndex == _lastSelectedTimeIndex &&
+        orbSolInputs == _lastAppliedInputs) {
+      return;
+    }
+    _lastSelectedDayIndex = dayIndex;
+    _lastAppliedInputs = orbSolInputs;
+    _lastSelectedTimeIndex == timeIndex;
+
+    final int start = (dayIndex * dataPointsPerDay).clamp(
+      0,
+      orbitAndSolarValuesList.length,
+    );
+    final int end = ((dayIndex + 1) * dataPointsPerDay + 1).clamp(
+      start,
+      orbitAndSolarValuesList.length,
+    );
+
+    final List<OrbSolValues> osSingleDay = orbitAndSolarValuesList.sublist(
+      start,
+      end,
+    );
+
+    final double value =
+        osSingleDay[timeIndex].solarStrengthsLocalRelativeToGlobalMax;
+    final int datetimeDelta =
+        (((dayIndex * 24 * 60) + 15 * timeIndex) * 60 * 1000);
+    final tz.TZDateTime hoverDateTimeRaw = tz.TZDateTime(
+      orbSolInputs.timeZone,
+      orbSolInputs.year,
+    ).add(Duration(milliseconds: datetimeDelta));
+    String timeZoneName = hoverDateTimeRaw.timeZoneName;
+    if (timeZoneName.length > 3) {
+      timeZoneName = '';
+    }
+    _tooltipNotifier.value = (
+      hoverBoxPosition:
+          localPosition + MouseFollowingTooltipDelegate.toolTipFormattingOffset,
+      tooltipText12:
+          '${DateFormat('d MMM yyyy h:mm a').format(hoverDateTimeRaw)} $timeZoneName\nStrength: ${(value * 100).toStringAsFixed(0)}%',
+      tooltipText24:
+          '${DateFormat('d MMM yyyy HH:mm').format(hoverDateTimeRaw)} $timeZoneName\nStrength: ${(value * 100).toStringAsFixed(0)}%',
     );
   }
 
@@ -157,85 +175,71 @@ class _YearlyChartState extends State<YearlyChart> {
         Stack(
           clipBehavior: Clip.hardEdge,
           children: [
-            Selector<ChartSettingsNot, (int, tz.Location)?>(
-              selector: (_, currentChartSettingsNotifier) =>
-                  currentChartSettingsNotifier.value == null
-                  ? null
-                  : (
-                      currentChartSettingsNotifier.value!.year,
-                      currentChartSettingsNotifier.value!.timeZone,
-                    ),
-              builder: (_, currentSettings, _) {
-                if (currentSettings == null) return SizedBox.shrink();
-                _lastSelectedDayIndex = null;
-                final (year, timeZone) = currentSettings;
-                return Selector<AppSettingsNot, bool>(
-                  selector: (_, savedSettingsNotifier) =>
-                      savedSettingsNotifier.value?.twelveHour ?? true,
-                  builder: (context, twelveHour, child) =>
-                      _ChartRenderObjectWidget(
+            S<AppSettingsNot, bool>(
+              selector: (context, appSettingsNot) => appSettingsNot.value?.twelveHour ?? true,
+              builder: (context, twelveHour, _) {
+                return C<YearDataNot>(
+                  builder: (context, yearDataNot, _) {
+                    if (yearDataNot.value == null) {
+                      return const SizedBox.shrink();
+                    } else {
+                      return _ChartRenderObjectWidget(
                         nXAxisBuckets: widget.nXAxisBuckets,
                         nYAxisBuckets: widget.nYAxisBuckets,
+                        leapYear: isLeapYear(yearDataNot.value!.inputs.year),
                         twelveHour: twelveHour,
-                        leapYear: isLeapYear(year),
-                        chartArrayWidget: child!,
-                      ),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final double plotWidth = constraints.maxWidth;
-                      return Consumer<YearDataNot>(
-                        builder: (context, orbitAndSolarValuesListNotifier, _) {
-                          _lastSelectedDayIndex = null;
-                          List<OrbSolValues> orbitAndSolarValuesList =
-                              orbitAndSolarValuesListNotifier.value;
-                          void updateSelectedDayFromDxOnly(
-                            PositionedGestureDetails details,
-                          ) => updatedSelectedDayFromDx(
-                            dx: details.localPosition.dx,
-                            orbitAndSolarValuesList: orbitAndSolarValuesList,
-                            plotWidth: plotWidth,
-                            year: year,
-                          );
-                          return MouseRegion(
-                            onHover: (event) {
-                              final RenderBox box =
-                                  context.findRenderObject() as RenderBox;
-                              _handleChartHover(
-                                event.localPosition,
-                                box.size,
-                                orbitAndSolarValuesList,
-                                timeZone,
-                                year,
-                              );
-                            },
-                            onExit: (_) => _hideTooltip(),
-                            child: GestureDetector(
-                              onTapDown: updateSelectedDayFromDxOnly,
-                              onHorizontalDragStart:
-                                  updateSelectedDayFromDxOnly,
-                              onHorizontalDragUpdate:
-                                  updateSelectedDayFromDxOnly,
-                              child: Selector<AppSettingsNot, NamedColorMap?>(
-                                selector: (_, savedAppSettingsNotifier) =>
-                                    savedAppSettingsNotifier.value?.colorScheme,
-                                shouldRebuild: (previous, next) =>
-                                    previous?.$1 != next?.$1,
-                                builder: (context, colorScheme, child) {
-                                  return FutureBuilderChartImage(
-                                    orbitAndSolarValuesIterable:
-                                        orbitAndSolarValuesList,
-                                    colormap: colorScheme?.$2,
-                                  );
-                                },
+                        chartArrayWidget: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final double plotWidth = constraints.maxWidth;
+                            final double plotHeight = constraints.maxHeight;
+                            final Size plotSize = Size(plotWidth, plotHeight);
+                            OrbSolInputs orbSolInputs = yearDataNot.value!.inputs;
+                            List<OrbSolValues> orbitAndSolarValuesList =
+                                yearDataNot.outputsOrEmptyList;
+                            void updateSelectedDayFromDxOnly(
+                              PositionedGestureDetails details,
+                            ) => updatedSelectedDayFromClickDrag(
+                              orbSolInputs: orbSolInputs,
+                              dx: details.localPosition.dx,
+                              orbitAndSolarValuesList: orbitAndSolarValuesList,
+                              plotWidth: plotWidth,
+                            );
+                            return MouseRegion(
+                              onHover: (event) {
+                                updatedToolTipFromHover(
+                                  orbSolInputs: orbSolInputs,
+                                  localPosition: event.localPosition,
+                                  orbitAndSolarValuesList: orbitAndSolarValuesList,
+                                  plotSize: plotSize,
+                                );
+                              },
+                              onExit: (_) => _hideTooltip(),
+                              child: GestureDetector(
+                                onTapDown: updateSelectedDayFromDxOnly,
+                                onHorizontalDragStart: updateSelectedDayFromDxOnly,
+                                onHorizontalDragUpdate: updateSelectedDayFromDxOnly,
+                                child: S<AppSettingsNot, NamedColorMap?>(
+                                  selector: (_, appSettingsNotifier) =>
+                                      appSettingsNotifier.value?.colorScheme,
+                                  shouldRebuild: (previous, next) =>
+                                      previous?.$1 != next?.$1,
+                                  builder: (context, colorScheme, child) {
+                                    return FutureBuilderChartImage(
+                                      orbitAndSolarValuesIterable:
+                                          orbitAndSolarValuesList,
+                                      colormap: colorScheme?.$2,
+                                    );
+                                  },
+                                ),
                               ),
-                            ),
-                          );
-                        },
+                            );
+                          },
+                        ),
                       );
-                    },
-                  ),
+                    }
+                  },
                 );
-              },
+              }
             ),
             // 2. The Floating Tooltip Popup Layer
             ValueListenableBuilder<TooltipInfo?>(
@@ -444,7 +448,6 @@ class _ChartRenderObjectWidget
     return [
       ChartSlot.chartArray,
       ...Iterable.generate(nYAxisBuckets + 1, (i) => ChartSlot.yAxisLabel(i)),
-      // Dynamically add a slot for every label provided
       ...Iterable.generate(nXAxisBuckets, (i) => ChartSlot.xAxisLabel(i)),
     ];
   }
@@ -453,27 +456,23 @@ class _ChartRenderObjectWidget
   @override
   Widget childForSlot(ChartSlot slot) {
     if (slot == ChartSlot.chartArray) return chartArrayWidget;
-
-    // Return a text widget for the specific index
-    if (slot.id == 'yAxisLabel') {
-      final String labelText =
-          TimeLabelList.fromCountAndTwelveHour(
-            nYAxisBuckets,
-            twelveHour,
-          )?.labelList[slot.index!] ??
-          'BadYAxisCount';
-      return Text(labelText, textAlign: TextAlign.right);
+    switch (slot.id) {
+      case 'yAxisLabel':
+        final String labelText =
+            TimeLabelList.fromCountAndTwelveHour(
+              nYAxisBuckets,
+              twelveHour,
+            )?.labelList[slot.index!] ??
+            'BadYAxisCount';
+        return Text(labelText, textAlign: TextAlign.right);
+      case 'xAxisLabel':
+        final String labelText =
+            MonthLabelList.fromCount(nXAxisBuckets)?.labelList[slot.index!] ??
+            'BadXAxisCount';
+        return Text(labelText, textAlign: TextAlign.center);
+      default:
+        throw ArgumentError('Unknown slot');
     }
-
-    // Return a text widget for the specific index
-    if (slot.id == 'xAxisLabel') {
-      final String labelText =
-          MonthLabelList.fromCount(nXAxisBuckets)?.labelList[slot.index!] ??
-          'BadXAxisCount';
-      return Text(labelText, textAlign: TextAlign.center);
-    }
-
-    throw ArgumentError('Unknown slot');
   }
 
   /// The [createRenderObject] and [updateRenderObject] methods configure the
@@ -630,10 +629,11 @@ class _ChartRenderObject extends RenderBox
     _nXAxisBuckets,
     (index) => childForSlot(ChartSlot.xAxisLabel(index)),
   );
-  Iterable<RenderBox?> get _yAxisLabels => Iterable.generate(
+  Iterable<RenderBox?> get _yAxisLabels =>Iterable.generate(
     _nYAxisBuckets + 1,
     (index) => childForSlot(ChartSlot.yAxisLabel(index)),
   );
+
 
   @override
   void setupParentData(covariant RenderObject child) {
@@ -858,8 +858,9 @@ class ChartSlot {
   static const ChartSlot chartArray = ChartSlot._('chartArray');
 
   // A factory to generate unique slots for each X-axis label dynamically
+  factory ChartSlot.yAxisLabel(int index) =>
+      ChartSlot._('yAxisLabel', index);
   factory ChartSlot.xAxisLabel(int index) => ChartSlot._('xAxisLabel', index);
-  factory ChartSlot.yAxisLabel(int index) => ChartSlot._('yAxisLabel', index);
 
   @override
   bool operator ==(Object other) =>

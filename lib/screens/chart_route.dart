@@ -42,49 +42,60 @@ class ChartPageRoute extends StatelessWidget {
                 CNP<KValueNot>(create: (_) => KValueNot(2.0)),
                 CNPP2<KValueNot, ChartSettingsNot, YearDataNot>(
                   create: (_) {
-                    return YearDataNot(<OrbSolValues>[]);
+                    return YearDataNot();
                   },
                   update: (context, kNot, chartSettingsNot, orbSolValuesListNot) {
+                    // Because just changing k allows for a much simpler method, we distinguish between just k changing and any other situation
                     if (orbSolValuesListNot == null) {
                       throw 'null previous in ProxyProvider';
-                    } else if (orbSolValuesListNot.value.isNotEmpty &&
-                        chartSettingsNot.value ==
-                            orbSolValuesListNot.lastcurrentChartSettings) {
+                    } else if (orbSolValuesListNot.value != null &&
+                        orbSolValuesListNot.value!.outputs.isNotEmpty &&
+                        !orbSolValuesListNot.value!.inputs.anyNonKDifference(
+                          chartSettingsNot.value,
+                        )) {
+                      // Calculation already ran, k is the only thing that could be different
                       print(
-                        'running update for orbitAndSolarValuesListNotifier.  lastK: ${orbSolValuesListNot.lastK}, lastchart: ${orbSolValuesListNot.lastcurrentChartSettings}, this k: ${kNot.value}',
+                        'running update for orbitAndSolarValuesListNotifier.  orbSolValuesListNot.value?.inputs: ${orbSolValuesListNot.value?.inputs}',
                       );
-                      if (kNot.value == orbSolValuesListNot.lastK) {
+                      if (!orbSolValuesListNot.value!.inputs.kDifferent(
+                        kNot.value,
+                      )) {
+                        // k also is not different so there are no changes
                         return orbSolValuesListNot;
                       } else {
-                        final List<OrbSolValues> orbitAndSolarValuesList =
+                        // k is different, but it is the only change, so re-run calcs with minimal steps
+                        final List<OrbSolValues> newOutputs =
                             recalculateOrbSolValuesIterNewK(
                               h: 0,
                               k: kNot.value,
-                              oldValues: orbSolValuesListNot.value,
+                              oldValues: orbSolValuesListNot.value!.outputs,
                             ).toList();
+                        final OrbSolInputs newInputs = orbSolValuesListNot
+                            .value!
+                            .inputs
+                            .newK(kNot.value);
                         return orbSolValuesListNot
-                          ..lastK = kNot.value
-                          ..value = orbitAndSolarValuesList;
+                          ..value = OrbSolInputsAndOutputs(
+                            outputs: newOutputs,
+                            inputs: newInputs,
+                          );
                       }
                     } else {
+                      // either one of chart settings has changed, the calculations were never run before, or both.  k could also be different.
                       print(
-                        'running update for orbitAndSolarValuesListNotifier.  lastK: ${orbSolValuesListNot.lastK}, lastchart: ${orbSolValuesListNot.lastcurrentChartSettings}, this k: ${kNot.value}',
+                        'running update for orbitAndSolarValuesListNotifier.  orbSolValuesListNot.value?.inputs: ${orbSolValuesListNot.value?.inputs}',
                       );
-
-                      final List<OrbSolValues> orbitAndSolarValuesList =
-                          calculateOrbSolValuesIter(
+                      final OrbSolInputs newInputs =
+                          OrbSolInputs.fromChartSettings(
                             k: kNot.value,
-                            h: 0,
-                            lat: chartSettingsNot.value!.location.latitude,
-                            lon: chartSettingsNot.value!.location.longitude,
-                            timeZone: chartSettingsNot.value!.timeZone,
-                            year: chartSettingsNot.value!.year,
+                            chartSettings: chartSettingsNot.value!,
+                          );
+                      final List<OrbSolValues> newOutputs =
+                          calculateOrbSolValuesIter(inputs: newInputs
                           ).toList();
 
                       return orbSolValuesListNot
-                        ..lastK = kNot.value
-                        ..value = orbitAndSolarValuesList
-                        ..lastcurrentChartSettings = chartSettingsNot.value;
+                        ..value = OrbSolInputsAndOutputs(outputs: newOutputs, inputs: newInputs);
                     }
                   },
                 ),
@@ -220,15 +231,15 @@ class ChartAppBar extends StatelessWidget implements PreferredSizeWidget {
           ),
           icon: Icon(Icons.info),
         ),
-     
-            Builder(
-              builder: (scaffoldContext) => IconButton(
-                onPressed: () => Scaffold.of(scaffoldContext).openEndDrawer(),
-                icon: const Icon(Icons.menu),
-                tooltip: MaterialLocalizations.of(scaffoldContext)
-                    .openAppDrawerTooltip,
-              ),
-            ),
+
+        Builder(
+          builder: (scaffoldContext) => IconButton(
+            onPressed: () => Scaffold.of(scaffoldContext).openEndDrawer(),
+            icon: const Icon(Icons.menu),
+            tooltip: MaterialLocalizations.of(scaffoldContext)
+                .openAppDrawerTooltip,
+          ),
+        ),
       ],
     );
   }
@@ -240,15 +251,13 @@ class ChartAppBar extends StatelessWidget implements PreferredSizeWidget {
 }
 
 /// {@template InformationPageText}
-/// 
+///
 /// A [Column] of just the text that will be served in the informational pop up.
-/// 
+///
 /// {@endtemplate}
 class InformationPageTextChart extends StatelessWidget {
   /// {@macro InformationPageText}
-  const InformationPageTextChart({
-    super.key,
-  });
+  const InformationPageTextChart({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -302,5 +311,3 @@ class InformationPageTextChart extends StatelessWidget {
     );
   }
 }
-
-

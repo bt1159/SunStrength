@@ -35,7 +35,7 @@ class FlexibleSometimesWidget
     this.flexV = 1,
     this.fitV,
     required super.child,
-    this.debugLabel,
+    super.debugLabel,
   }) : fitH = null,
        flexH = 1;
 
@@ -53,7 +53,7 @@ class FlexibleSometimesWidget
     this.flexV = 1,
     this.fitV,
     required super.child,
-    this.debugLabel,
+    super.debugLabel,
   }) : rowColumnCutoffWidth = null,
        maxWidthRow = null;
 
@@ -69,7 +69,7 @@ class FlexibleSometimesWidget
     this.flexV = 1,
     this.fitV,
     required super.child,
-    this.debugLabel,
+    super.debugLabel,
   }) : fitH = null,
        flexH = 1,
        rowColumnCutoffWidth = null,
@@ -100,11 +100,6 @@ class FlexibleSometimesWidget
   /// Even if it asks to be more, it will not be allowed to be, when laid out in
   /// a row. Setting this causes flexH and fitH to be ignored.
   final double? maxWidthRow;
-
-  /// A nullable string used in console printing of the render object to track
-  /// which child is being handled at that time.  If omitted, the parent data
-  /// object will use [key].
-  final String? debugLabel;
 
   /// This method updates the parentData member of the passed renderObject
   /// according to this widget's values.  The [RenderObject] passed to this
@@ -182,6 +177,10 @@ class RowToColumnDebugLabelWrapper
     required super.child,
   });
 
+
+  /// A nullable string used in console printing of the render object to track
+  /// which child is being handled at that time.  If omitted, the parent data
+  /// object will use [key].
   final String? debugLabel;
 
   @override

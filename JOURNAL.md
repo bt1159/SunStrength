@@ -10,6 +10,13 @@ YearDataNot.value.orbSolValueList or whatever I call it.
 -- Then, that input object can be easily checked on demand for equality rather than
 checking the list of values or even listening for a change.
 
+Ok, it is mostly working, but I need to somehow change the layout builder
+because right now, it gets the constraints for the entire RenderObject.  It
+makes sense that happens, but I need it to just get the size of the chart itself
+(and the position, etc.)
+
+Also, I still need to add the drag image effects.
+
 ## 2026-12-21
 ### Completed:
 - Location button row is now sometimes a row.  There was no bug.  The

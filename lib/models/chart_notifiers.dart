@@ -29,12 +29,11 @@ import 'helpers.dart';
 /// and/or [lastcurrentChartSettings].
 ///
 /// {@endtemplate}
-class YearDataNot extends ValueNotifier<List<OrbSolValues>> {
+class YearDataNot extends ValueNotifier<OrbSolInputsAndOutputs?> {
   /// {@macro SolarDataYNot}
-  YearDataNot(super.value, {this.lastK, this.lastcurrentChartSettings});
+  YearDataNot([OrbSolInputsAndOutputs? value]) : super(value = value);
 
-  double? lastK;
-  ChartSettings? lastcurrentChartSettings;
+  List<OrbSolValues> get outputsOrEmptyList => value?.outputs ?? <OrbSolValues>[];
 }
 
 /// {@template DayDataNot}
@@ -69,9 +68,12 @@ class DayDataNot extends ValueNotifier<List<OrbSolValues>> {
       // Throw error if previous the previous notifier itself is null (i.e, not
       // the value but the notifier itself)
       throw 'null previous in ProxyProvider';
-    } else {
-      final tz.TZDateTime newDataJanFirstTZDT =
-          orbitAndSolarValuesListNotifier.value.first.tzDateTime;
+    } else if (orbitAndSolarValuesListNotifier.value == null) {
+      return oldDayDataNotifier..value = <OrbSolValues>[];
+    }
+    else {
+      final tz.TZDateTime newDataTZDateTime = tz.TZDateTime(
+          orbitAndSolarValuesListNotifier.value!.inputs.timeZone, orbitAndSolarValuesListNotifier.value!.inputs.year);
       int oldMonth;
       int oldDay;
       if (oldDayDataNotifier.value.isEmpty) {
@@ -87,26 +89,26 @@ class DayDataNot extends ValueNotifier<List<OrbSolValues>> {
       }
       // Correct day if currently on Feb 29 in a leap year and moving to a
       // non-leap year.
-      if (!isLeapYear(newDataJanFirstTZDT.year) &&
+      if (!isLeapYear(newDataTZDateTime.year) &&
           oldMonth == 2 &&
           oldDay == 29) {
         oldDay = 28;
       }
       final DateTime oldUTCDTInNewYear = DateTime.utc(
-        newDataJanFirstTZDT.year,
+        newDataTZDateTime.year,
         oldMonth,
         oldDay,
       );
       final DateTime newDataJanFirstUTCDT = DateTime.utc(
-        newDataJanFirstTZDT.year,
-        newDataJanFirstTZDT.month,
-        newDataJanFirstTZDT.day,
+        newDataTZDateTime.year,
+        newDataTZDateTime.month,
+        newDataTZDateTime.day,
       );
       final int dayIndex = oldUTCDTInNewYear
           .difference(newDataJanFirstUTCDT)
           .inDays;
       return oldDayDataNotifier
-        ..value = orbitAndSolarValuesListNotifier.value.sublist(
+        ..value = orbitAndSolarValuesListNotifier.value!.outputs.sublist(
           dataPointsPerDay * dayIndex,
           dataPointsPerDay * (dayIndex + 1) + 1, //I am adding one here so that a day's data contains the data from today at midnight until (and including) tomorrow at midnight.
         );

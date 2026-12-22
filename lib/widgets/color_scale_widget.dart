@@ -58,7 +58,7 @@ class _FutureBuilderColorScaleState extends State<FutureBuilderColorScale> {
       colormap: widget.colormap,
     );
     final ui.Image image = chartImageContainer.image;
-    final List<List<double>> rawMatrixData = chartImageContainer.rawMatrixData;
+    // final List<List<double>> rawMatrixData = chartImageContainer.rawMatrixData;
     return image;
   }
 
