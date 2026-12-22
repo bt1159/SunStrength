@@ -1,5 +1,6 @@
 {
   "dart.flutterTestAdditionalArgs": [
     "--enable-experiment=private-named-parameters"
-  ]
+  ],
+  "dart.toolingDaemonLogFile": "logs/tooling_daemon.txt"
 }

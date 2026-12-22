@@ -62,6 +62,9 @@ import 'main_notifiers.dart';
 /// Flag used throughout the app to toggle extra printing to console.
 const kDebugMode = true;
 
+/// Setting that defines how many data points will be calculated for each day.
+const dataPointsPerDay = 96;
+
 /// Plenty of accuracy to define list of leap years
 bool isLeapYear(int y) => (y % 4 == 0) && (y % 100 != 0 || y % 400 == 0);
 
@@ -613,6 +616,32 @@ final List<NamedColorMap> namedColorMaps = [
 /// J2000 epoch
 final tz.TZDateTime date0J2000 = tz.TZDateTime.utc(2000, 1, 1, 12, 0, 0);
 
+/// {@template OrbSolInputs}
+/// 
+/// Object that contains all the inputs to run this app's core calculation and
+/// generate a List of [OrbSolValues].  This object can then be used to test for
+/// equality so that the gigantic list itself doesn't need to be.
+/// 
+/// {@endtemplate}
+class OrbSolInputs {
+  /// {@macro OrbSolInputs}
+  const OrbSolInputs({
+    required this.k,
+    required this.h,
+    required this.lat,
+    required this.lon,
+    required this.timeZone,
+    required this.year,
+  });
+
+  final double k;
+  final double h;
+  final num lat;
+  final num lon;
+  final tz.Location timeZone;
+  final int year;
+}
+
 /// {@template OrbSolValues} The final solar strength and all the supporting
 /// orbital values for a single moment
 /// {@endtemplate}
@@ -754,6 +783,15 @@ class OrbSolValues {
     solarAzimuthAngle,
     solarStrengthsLocalRelativeToGlobalMax,
   ]);
+}
+
+class OrbSolInputsAndOutputs {
+  const (OrbSo)
+}
+
+
+extension ListInputs on List<OrbSolValues> {
+  ({int year, int listIdentity, int dayIndex}) get inputRecord => ();
 }
 
 /// {@template ImagePainter}

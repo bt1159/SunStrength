@@ -5,7 +5,7 @@
 ///
 /// It should work as follows, for example: there are 35,040 data points in a
 /// year's worth of data, and a certain chart is intended to be 365 pixels wide.
-/// That passes and would suggest that there are 96 data points per day.
+/// That passes and would suggest that there are [dataPointsPerDay] data points per day.
 ///
 ///  {@endtemplate}
 class InvalidPixelWidth implements Exception {

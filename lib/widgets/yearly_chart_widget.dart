@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:collection/collection.dart';
 import 'package:color_map/color_map.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,6 +36,8 @@ class YearlyChart extends StatefulWidget {
 class _YearlyChartState extends State<YearlyChart> {
   int ticks = DateTime.now().millisecondsSinceEpoch;
   late final ValueNotifier<TooltipInfo?> _tooltipNotifier;
+  int? _lastSelectedDayIndex;
+  ({int year, int listIdentity, int dayIndex})? _lastAppliedSelection;
 
   /// This method's purpose is two-fold: 1) update the value of [_tooltipNotifier] and return the single day's [OrbSolValues], which is then sent to azimuth chart if this chart is clicked.
   List<OrbSolValues> _handleChartHover(
@@ -50,15 +53,17 @@ class _YearlyChartState extends State<YearlyChart> {
 
     // Calculate grid cell dimensions dynamically based on current layout size
     final double pxWidth = chartSize.width / nDays;
-    final double pxHeight = chartSize.height / 96;
+    final double pxHeight = chartSize.height / dataPointsPerDay;
 
     // Determine the exact row and column indices
     final int dayIndex = (x / pxWidth).floor().clamp(0, nDays - 1);
-    final int timeIndex = (96 - 1) - (y / pxHeight).floor().clamp(0, 96 - 1);
+    final int timeIndex =
+        (dataPointsPerDay - 1) -
+        (y / pxHeight).floor().clamp(0, dataPointsPerDay - 1);
     // Look up data parameters safely.  First index is day, then time
     final List<OrbSolValues> osSingleDay = orbitAndSolarValuesList.sublist(
-      dayIndex * 96,
-      (dayIndex + 1) * 96 + 1, //I am adding one here so that a day's data contains the data from today at midnight until (and including) tomorrow at midnight.
+      dayIndex * dataPointsPerDay,
+      (dayIndex + 1) * dataPointsPerDay + 1, //I am adding one here so that a day's data contains the data from today at midnight until (and including) tomorrow at midnight.
     );
     final double value =
         osSingleDay[timeIndex].solarStrengthsLocalRelativeToGlobalMax;
@@ -82,6 +87,40 @@ class _YearlyChartState extends State<YearlyChart> {
           '${DateFormat('d MMM yyyy HH:mm').format(hoverDateTimeRaw)} $timeZoneName\nStrength: ${(value * 100).toStringAsFixed(0)}%',
     );
     return osSingleDay;
+  }
+
+  /// Method that takes the current pointer's dx and the width of the chart and
+  /// updates [DayDataNot.value] accordingly.
+  void updatedSelectedDayFromDx({
+    required double dx,
+    required double plotWidth,
+    required List<OrbSolValues> orbitAndSolarValuesList,
+    required int year,
+  }) {
+    if (plotWidth <= 0 || orbitAndSolarValuesList.isEmpty) return;
+
+    final int nDays = isLeapYear(year) ? 366 : 365;
+    final double pxPerDay = plotWidth / nDays;
+    final int dayIndex = (dx / pxPerDay).floor().clamp(0, nDays - 1);
+
+    final ({int year, int listIdentity, int dayIndex}) currentAppliedSelection = (year: year, listIdentity: identityHashCode(orbitAndSolarValuesList))
+
+    if (dayIndex == _lastSelectedDayIndex) return;
+    _lastSelectedDayIndex = dayIndex;
+
+    final int start = (dayIndex * dataPointsPerDay).clamp(
+      0,
+      orbitAndSolarValuesList.length,
+    );
+    final int end = ((dayIndex + 1) * dataPointsPerDay + 1).clamp(
+      start,
+      orbitAndSolarValuesList.length,
+    );
+
+    context.read<DayDataNot>().value = orbitAndSolarValuesList.sublist(
+      start,
+      end,
+    );
   }
 
   void _hideTooltip() {
@@ -128,6 +167,7 @@ class _YearlyChartState extends State<YearlyChart> {
                     ),
               builder: (_, currentSettings, _) {
                 if (currentSettings == null) return SizedBox.shrink();
+                _lastSelectedDayIndex = null;
                 final (year, timeZone) = currentSettings;
                 return Selector<AppSettingsNot, bool>(
                   selector: (_, savedSettingsNotifier) =>
@@ -140,41 +180,57 @@ class _YearlyChartState extends State<YearlyChart> {
                         leapYear: isLeapYear(year),
                         chartArrayWidget: child!,
                       ),
-                  child: Consumer<YearDataNot>(
-                    builder: (context, orbitAndSolarValuesListNotifier, _) {
-                      List<OrbSolValues> orbitAndSolarValuesList =
-                          orbitAndSolarValuesListNotifier.value;
-                      List<OrbSolValues> osSingleDay = <OrbSolValues>[];
-                      return MouseRegion(
-                        onHover: (event) {
-                          final RenderBox box =
-                              context.findRenderObject() as RenderBox;
-                          osSingleDay = _handleChartHover(
-                            event.localPosition,
-                            box.size,
-                            orbitAndSolarValuesList,
-                            timeZone,
-                            year,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final double plotWidth = constraints.maxWidth;
+                      return Consumer<YearDataNot>(
+                        builder: (context, orbitAndSolarValuesListNotifier, _) {
+                          _lastSelectedDayIndex = null;
+                          List<OrbSolValues> orbitAndSolarValuesList =
+                              orbitAndSolarValuesListNotifier.value;
+                          void updateSelectedDayFromDxOnly(
+                            PositionedGestureDetails details,
+                          ) => updatedSelectedDayFromDx(
+                            dx: details.localPosition.dx,
+                            orbitAndSolarValuesList: orbitAndSolarValuesList,
+                            plotWidth: plotWidth,
+                            year: year,
                           );
-                        },
-                        onExit: (_) => _hideTooltip(),
-                        child: GestureDetector(
-                          onTap: () =>
-                              context.read<DayDataNot>().value = osSingleDay,
-                          child: Selector<AppSettingsNot, NamedColorMap?>(
-                            selector: (_, savedAppSettingsNotifier) =>
-                                savedAppSettingsNotifier.value?.colorScheme,
-                            shouldRebuild: (previous, next) =>
-                                previous?.$1 != next?.$1,
-                            builder: (context, colorScheme, child) {
-                              return FutureBuilderChartImage(
-                                orbitAndSolarValuesIterable:
-                                    orbitAndSolarValuesListNotifier.value,
-                                colormap: colorScheme?.$2,
+                          return MouseRegion(
+                            onHover: (event) {
+                              final RenderBox box =
+                                  context.findRenderObject() as RenderBox;
+                              _handleChartHover(
+                                event.localPosition,
+                                box.size,
+                                orbitAndSolarValuesList,
+                                timeZone,
+                                year,
                               );
                             },
-                          ),
-                        ),
+                            onExit: (_) => _hideTooltip(),
+                            child: GestureDetector(
+                              onTapDown: updateSelectedDayFromDxOnly,
+                              onHorizontalDragStart:
+                                  updateSelectedDayFromDxOnly,
+                              onHorizontalDragUpdate:
+                                  updateSelectedDayFromDxOnly,
+                              child: Selector<AppSettingsNot, NamedColorMap?>(
+                                selector: (_, savedAppSettingsNotifier) =>
+                                    savedAppSettingsNotifier.value?.colorScheme,
+                                shouldRebuild: (previous, next) =>
+                                    previous?.$1 != next?.$1,
+                                builder: (context, colorScheme, child) {
+                                  return FutureBuilderChartImage(
+                                    orbitAndSolarValuesIterable:
+                                        orbitAndSolarValuesList,
+                                    colormap: colorScheme?.$2,
+                                  );
+                                },
+                              ),
+                            ),
+                          );
+                        },
                       );
                     },
                   ),
@@ -280,7 +336,7 @@ class _FutureBuilderChartImageState extends State<FutureBuilderChartImage> {
     print(
       'running createChartImage, colormap: ${widget.colormap == null ? 'null' : ColorMapPicker.getName(widget.colormap!)}}',
     );
-    final int pixelH = 96;
+    final int pixelH = dataPointsPerDay;
     if (widget.orbitAndSolarValuesIterable.length % pixelH != 0) {
       throw InvalidPixelWidth(
         pixelWidth: pixelH,

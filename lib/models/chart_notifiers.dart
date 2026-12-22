@@ -4,13 +4,13 @@ import 'package:timezone/timezone.dart' as tz;
 import 'helpers.dart';
 
 /// {@template SolarDataYNot}
-/// 
+///
 /// [ValueNotifier] that holds the [OrbSolValues] objects for an entire year.
 /// This is the source all orbital and solar data currently being used
 /// throughout the app.  Some charts use the full year's worth of data.  Other
 /// charts that only show a single day get their data directly from
 /// [DayDataNot], which gets its data in turn from this object.
-/// 
+///
 /// In addition to the orbital and solar data for a year, stored as [value],
 /// this object also stores two other parameters, [lastK] and
 /// [lastcurrentChartSettings], in order to track the input parameters used in
@@ -22,12 +22,12 @@ import 'helpers.dart';
 /// * [lastK] k value used in last solar calculations to target UV band
 /// * [lastcurrentChartSettings] location, year, and timezone used in last solar
 ///   calculations
-/// 
+///
 /// Mechanics of updating: When the app determines that the solar calculations
 /// need to be redone, it overwrites the data by using the simple
 /// [ValueNotifier] setter for [value] and then overwriting the data for [lastK]
 /// and/or [lastcurrentChartSettings].
-/// 
+///
 /// {@endtemplate}
 class YearDataNot extends ValueNotifier<List<OrbSolValues>> {
   /// {@macro SolarDataYNot}
@@ -38,15 +38,15 @@ class YearDataNot extends ValueNotifier<List<OrbSolValues>> {
 }
 
 /// {@template DayDataNot}
-/// 
+///
 /// [ValueNotifier] that holds the [OrbSolValues] objects for a single day.
-/// 
+///
 /// [YearDataNot] is the single source of truth for the data for the entire
 /// year.  When a specific day is selected, this object copies and exposes that
 /// day's data from [yearDataNot].  This done as a convenience rather than just
 /// exposing the selected date and letting single-day charts select that day's
 /// data.
-/// 
+///
 /// {@endtemplate}
 class DayDataNot extends ValueNotifier<List<OrbSolValues>> {
   /// {@macro DayDataNot}
@@ -54,12 +54,12 @@ class DayDataNot extends ValueNotifier<List<OrbSolValues>> {
 
   /// This is intended as the update function when [DayDataNot] is exposed via a
   /// [ChangeNotifierProxyProvider] with [YearDataNot] as its dependent input.
-  /// 
+  ///
   /// The purpose of this function is, therefore, to respond to a change in
   /// [YearDataNot.value] by updating this object's [value].
-  /// 
+  ///
   /// Note: this object's [value] can also be directly changed using its setter,
-  /// which is the intended process when only the selected date has changed  
+  /// which is the intended process when only the selected date has changed
   static DayDataNot cNPPUpdateFunction(
     BuildContext context,
     YearDataNot orbitAndSolarValuesListNotifier,
@@ -107,8 +107,8 @@ class DayDataNot extends ValueNotifier<List<OrbSolValues>> {
           .inDays;
       return oldDayDataNotifier
         ..value = orbitAndSolarValuesListNotifier.value.sublist(
-          96 * dayIndex,
-          96 * (dayIndex + 1) + 1, //I am adding one here so that a day's data contains the data from today at midnight until (and including) tomorrow at midnight.
+          dataPointsPerDay * dayIndex,
+          dataPointsPerDay * (dayIndex + 1) + 1, //I am adding one here so that a day's data contains the data from today at midnight until (and including) tomorrow at midnight.
         );
     }
   }
@@ -118,7 +118,7 @@ class DayDataNot extends ValueNotifier<List<OrbSolValues>> {
 /// [ValueNotifier] that holds the k value currently selected by the user.  k
 /// value is used in solar strength calculations to target particular UV
 /// frequency bands.
-/// 
+///
 /// When the app updates this object's [value], it MUST trigger the update
 /// logic, including the pre-check, for [YearDataNot].  This downstream
 /// triggering does not happen automatically.

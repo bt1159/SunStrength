@@ -1,4 +1,15 @@
 # Daily log
+## 2026-12-22
+- What I am doing:
+-- Make a new class for inputs to orbsolvalues list.
+-- Make a new class that combines the orbsolvalues list with the new input
+object that was used to create it.
+-- Convert YearDataNot to contain that new combined class
+-- Update the references everywhere from YearDataNot.value to
+YearDataNot.value.orbSolValueList or whatever I call it.
+-- Then, that input object can be easily checked on demand for equality rather than
+checking the list of values or even listening for a change.
+
 ## 2026-12-21
 ### Completed:
 - Location button row is now sometimes a row.  There was no bug.  The
@@ -9,6 +20,7 @@
   when kDebugMode is true AND when something meaningful has changed.  Also added
   debugLabel for children of that render object so that the debugLabel prints
   from inside the parent render object making console logs easier to track.
+- Created central dev setting in helpers.dart for data points per day.
 I am goint to now implement a visual indicator for date selected AND ALSO add
 scrubbing.
 

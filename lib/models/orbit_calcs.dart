@@ -183,26 +183,27 @@ final Vector3 reNorthPole = Vector3(m02, m12, m22);
 /// then only actually execute those many functions when they are needed, and
 /// all at once.
 Iterable<OrbSolValues> calculateOrbSolValuesIter({
-  required double k,
-  required double h,
-  required num lat,
-  required num lon,
-  required tz.Location timeZone,
-  required int year,
+  required OrbSolInputs inputs,
+  // required double k,
+  // required double h,
+  // required num lat,
+  // required num lon,
+  // required tz.Location timeZone,
+  // required int year,
 }) {
   /// The convention should be that lat and lon are in degrees while latRad and
   /// lonRad are in radians
-  final double latRad = radians(lat.toDouble());
+  final double latRad = radians(inputs.lat.toDouble());
 
   /// The convention should be that lat and lon are in degrees while latRad and
   /// lonRad are in radians
-  final double lonRad = radians(lon.toDouble());
+  final double lonRad = radians(inputs.lon.toDouble());
 
   /// Midnight Jan first in the year provided and the timezone provided.
-  final tz.TZDateTime dateTime0 = tz.TZDateTime(timeZone, year, 1, 1, 0, 0, 0);
+  final tz.TZDateTime dateTime0 = tz.TZDateTime(inputs.timeZone, inputs.year, 1, 1, 0, 0, 0);
 
   /// Number of days in the year provided (i.e., is it a leap year)
-  final int nDays = isLeapYear(year) ? 366 : 365;
+  final int nDays = isLeapYear(inputs.year) ? 366 : 365;
 
   /// Number of hours between J2000 and dateTime0
   final int initialHOffsetFromJ2000 = dateTime0.difference(date0J2000).inHours;
@@ -268,8 +269,8 @@ Iterable<OrbSolValues> calculateOrbSolValuesIter({
     final double solarStrengthsLocalRelativeToGlobalMax =
         calculateSolarStrengthRelativeToGlobalMax(
           solarElevationAngle: solarElevationAngle,
-          k: k,
-          h: h,
+          k: inputs.k,
+          h: inputs.h,
         );
 
     final OrbSolValues output = OrbSolValues(
