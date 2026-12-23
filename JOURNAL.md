@@ -1,4 +1,17 @@
 # Daily log
+## 2026-12-23
+Actually ended up making many changes to structure in yearly_chart_widget.  Now,
+the tool tip stack thing is JUST on top of the FutureBuilderChartImage, which is
+the actual data pane.  This is better because the tooltip natually doesn't go
+outside of the data pane but it also makes for a much cleaner flow of tool tip
+info since the actual tool tip is now downstream from the things that modify it.
+That let me extract all the stuff outside of the data pane to a stateless widget
+above this all.
+
+Next is to work on the drag visual effects.  The rest of it is all actually
+working correctly.
+
+
 ## 2026-12-22
 - What I am doing:
 -- Make a new class for inputs to orbsolvalues list.

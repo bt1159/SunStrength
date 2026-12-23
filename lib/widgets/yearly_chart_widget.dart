@@ -15,11 +15,7 @@ import '../models/errors.dart';
 import '../models/helpers.dart';
 import '../models/main_notifiers.dart';
 
-/// {@template PublicChartRenderObjectWidget}
-/// Public Widget that contains the a [_ChartRenderObjectWidget] and also super-imposes the hover tooltip when showing.
-/// {@endtemplate}
-class YearlyChart extends StatefulWidget {
-  /// {@macro PublicChartRenderObjectWidget}
+class YearlyChart extends StatelessWidget {
   const YearlyChart({
     super.key,
     required this.nXAxisBuckets,
@@ -30,14 +26,73 @@ class YearlyChart extends StatefulWidget {
   final int nYAxisBuckets;
 
   @override
-  State<YearlyChart> createState() => _YearlyChartState();
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Align(
+          alignment: AlignmentGeometry.centerLeft,
+          child: Text(
+            'Sun strength throughout the year',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        const SizedBox(height: 5),
+        S<AppSettingsNot, bool>(
+          selector: (context, appSettingsNot) =>
+              appSettingsNot.value?.twelveHour ?? true,
+          builder: (context, twelveHour, _) {
+            return S<YearDataNot, bool>(
+              selector: (context, yearDataNot) => yearDataNot.value != null
+                  ? isLeapYear(yearDataNot.value!.inputs.year)
+                  : false,
+              builder: (context, isLeapYear, _) {
+                return _ChartRenderObjectWidget(
+                  nXAxisBuckets: nXAxisBuckets,
+                  nYAxisBuckets: nYAxisBuckets,
+                  leapYear: isLeapYear,
+                  twelveHour: twelveHour,
+                  chartArrayWidget:
+                      // This LayoutBuilder will correctly be given the
+                      // constraints intnded for FutureBuilderChartImage.
+                      // That is because, when ChartRenderObject calls its
+                      // performLayout(), it give its chartArray slot's
+                      // widget the size of that the chart's data pane
+                      // should have.  That actual widget, though, is the
+                      // widget returned by this LayoutBuilder.
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final Size plotSize = constraints.biggest;
+                          return YearlyChartDataPane(plotSize: plotSize);
+                        },
+                      ),
+                );
+              },
+            );
+          },
+        ),
+      ],
+    );
+  }
 }
 
-class _YearlyChartState extends State<YearlyChart> {
-  int ticks = DateTime.now().millisecondsSinceEpoch;
+/// {@template PublicChartRenderObjectWidget}
+/// Public Widget that contains the a [_ChartRenderObjectWidget] and also super-imposes the hover tooltip when showing.
+/// {@endtemplate}
+class YearlyChartDataPane extends StatefulWidget {
+  /// {@macro PublicChartRenderObjectWidget}
+  const YearlyChartDataPane({super.key, required this.plotSize});
+
+  final Size plotSize;
+
+  @override
+  State<YearlyChartDataPane> createState() => _YearlyChartDataPaneState();
+}
+
+class _YearlyChartDataPaneState extends State<YearlyChartDataPane> {
   late final ValueNotifier<TooltipInfo?> _tooltipNotifier;
   int? _lastSelectedDayIndex;
-  int? _lastSelectedTimeIndex;
+  int? _lastHoveredDayIndex;
+  int? _lastHoveredTimeIndex;
   OrbSolInputs? _lastAppliedInputs;
 
   /// Method that takes the current pointer's dx and the width of the chart and
@@ -96,14 +151,14 @@ class _YearlyChartState extends State<YearlyChart> {
         (dataPointsPerDay - 1) -
         (localPosition.dy / pxHeight).floor().clamp(0, dataPointsPerDay - 1);
 
-    if (dayIndex == _lastSelectedDayIndex &&
-        timeIndex == _lastSelectedTimeIndex &&
+    if (dayIndex == _lastHoveredDayIndex &&
+        timeIndex == _lastHoveredTimeIndex &&
         orbSolInputs == _lastAppliedInputs) {
       return;
     }
-    _lastSelectedDayIndex = dayIndex;
+    _lastHoveredDayIndex = dayIndex;
     _lastAppliedInputs = orbSolInputs;
-    _lastSelectedTimeIndex == timeIndex;
+    _lastHoveredTimeIndex = timeIndex;
 
     final int start = (dayIndex * dataPointsPerDay).clamp(
       0,
@@ -162,152 +217,127 @@ class _YearlyChartState extends State<YearlyChart> {
     print(
       'running _PublicChartRenderObjectWidgetState.build, ${_tooltipNotifier.value == null ? '_hoverBoxPosition is null' : '_hoverBoxPosition is not null'}',
     );
-    return Column(
-      children: [
-        Align(
-          alignment: AlignmentGeometry.centerLeft,
-          child: Text(
-            'Sun strength throughout the year',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-        ),
-        const SizedBox(height: 5),
-        Stack(
-          clipBehavior: Clip.hardEdge,
-          children: [
-            S<AppSettingsNot, bool>(
-              selector: (context, appSettingsNot) => appSettingsNot.value?.twelveHour ?? true,
-              builder: (context, twelveHour, _) {
-                return C<YearDataNot>(
-                  builder: (context, yearDataNot, _) {
-                    if (yearDataNot.value == null) {
-                      return const SizedBox.shrink();
-                    } else {
-                      return _ChartRenderObjectWidget(
-                        nXAxisBuckets: widget.nXAxisBuckets,
-                        nYAxisBuckets: widget.nYAxisBuckets,
-                        leapYear: isLeapYear(yearDataNot.value!.inputs.year),
-                        twelveHour: twelveHour,
-                        chartArrayWidget: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final double plotWidth = constraints.maxWidth;
-                            final double plotHeight = constraints.maxHeight;
-                            final Size plotSize = Size(plotWidth, plotHeight);
-                            OrbSolInputs orbSolInputs = yearDataNot.value!.inputs;
-                            List<OrbSolValues> orbitAndSolarValuesList =
-                                yearDataNot.outputsOrEmptyList;
-                            void updateSelectedDayFromDxOnly(
-                              PositionedGestureDetails details,
-                            ) => updatedSelectedDayFromClickDrag(
-                              orbSolInputs: orbSolInputs,
-                              dx: details.localPosition.dx,
-                              orbitAndSolarValuesList: orbitAndSolarValuesList,
-                              plotWidth: plotWidth,
-                            );
-                            return MouseRegion(
-                              onHover: (event) {
-                                updatedToolTipFromHover(
-                                  orbSolInputs: orbSolInputs,
-                                  localPosition: event.localPosition,
-                                  orbitAndSolarValuesList: orbitAndSolarValuesList,
-                                  plotSize: plotSize,
-                                );
-                              },
-                              onExit: (_) => _hideTooltip(),
-                              child: GestureDetector(
-                                onTapDown: updateSelectedDayFromDxOnly,
-                                onHorizontalDragStart: updateSelectedDayFromDxOnly,
-                                onHorizontalDragUpdate: updateSelectedDayFromDxOnly,
-                                child: S<AppSettingsNot, NamedColorMap?>(
-                                  selector: (_, appSettingsNotifier) =>
-                                      appSettingsNotifier.value?.colorScheme,
-                                  shouldRebuild: (previous, next) =>
-                                      previous?.$1 != next?.$1,
-                                  builder: (context, colorScheme, child) {
-                                    return FutureBuilderChartImage(
-                                      orbitAndSolarValuesIterable:
-                                          orbitAndSolarValuesList,
-                                      colormap: colorScheme?.$2,
-                                    );
-                                  },
-                                ),
-                              ),
-                            );
-                          },
+    return C<YearDataNot>(
+      builder: (context, yearDataNot, _) {
+        if (yearDataNot.value == null) {
+          return const SizedBox.shrink();
+        } else {
+          OrbSolInputs orbSolInputs = yearDataNot.value!.inputs;
+          List<OrbSolValues> orbitAndSolarValuesList =
+              yearDataNot.outputsOrEmptyList;
+          void updateSelectedDayFromDxOnly(PositionedGestureDetails details) =>
+              updatedSelectedDayFromClickDrag(
+                orbSolInputs: orbSolInputs,
+                dx: details.localPosition.dx,
+                orbitAndSolarValuesList: orbitAndSolarValuesList,
+                plotWidth: widget.plotSize.width,
+              );
+          return MouseRegion(
+            onHover: (event) {
+              updatedToolTipFromHover(
+                orbSolInputs: orbSolInputs,
+                localPosition: event.localPosition,
+                orbitAndSolarValuesList: orbitAndSolarValuesList,
+                plotSize: widget.plotSize,
+              );
+            },
+            onExit: (_) => _hideTooltip(),
+            child: GestureDetector(
+              onTapDown: updateSelectedDayFromDxOnly,
+              onHorizontalDragStart: updateSelectedDayFromDxOnly,
+              onHorizontalDragUpdate: updateSelectedDayFromDxOnly,
+              child: S<AppSettingsNot, NamedColorMap?>(
+                selector: (_, appSettingsNotifier) =>
+                    appSettingsNotifier.value?.colorScheme,
+                shouldRebuild: (previous, next) => previous?.$1 != next?.$1,
+                builder: (context, colorScheme, child) {
+                  return Stack(
+                    clipBehavior: Clip.hardEdge,
+                    children: [
+                      Positioned.fill(
+                        child: FutureBuilderChartImage(
+                          orbitAndSolarValuesIterable: orbitAndSolarValuesList,
+                          colormap: colorScheme?.$2,
                         ),
-                      );
-                    }
-                  },
-                );
-              }
-            ),
-            // 2. The Floating Tooltip Popup Layer
-            ValueListenableBuilder<TooltipInfo?>(
-              valueListenable: _tooltipNotifier,
-              builder: (context, tooltipInfo, child) {
-                if (tooltipInfo != null) {
-                  return Positioned.fill(
-                    child: CustomSingleChildLayout(
-                      // CustomSingleChildLayout & an extended SingleChildLayoutDelegate are used
-                      // to allow the tooltip's location to be calculated based on its size.
-                      // Stock Widgets don't usually accomodate this.  Using this pait, however,
-                      // lets you layout the child, get its size, and then set its position.
-                      // This is all possible in a custom render widget & object, but using this
-                      // pair avoids all the boilerplate.
-                      delegate: MouseFollowingTooltipDelegate(
-                        hoverBoxPosition: tooltipInfo.hoverBoxPosition,
                       ),
-                      child: IgnorePointer(
-                        // Prevents the tooltip box from stealing mouse focus
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          // padding: const EdgeInsets.all(0),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.65),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Selector<AppSettingsNot, bool>(
-                            selector: (_, savedSettingsNotifier) =>
-                                savedSettingsNotifier.value?.twelveHour ?? true,
-                            builder: (_, twelveHour, _) => Stack(
-                              alignment: Alignment.topRight,
-                              children: [
-                                Opacity(
-                                  opacity: 0,
-                                  child: Text(
-                                    twelveHour
-                                        ? '88 888 8888 88:88 88 XXX\nStrength: 100%'
-                                        : '88 888 8888 88:88 XXX\nStrength: 100%',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
+                      // 2. The Floating Tooltip Popup Layer
+                      ValueListenableBuilder<TooltipInfo?>(
+                        valueListenable: _tooltipNotifier,
+                        builder: (context, tooltipInfo, child) {
+                          if (tooltipInfo == null) {
+                            return const SizedBox.shrink();
+                          } else {
+                            return Positioned.fill(
+                              child: CustomSingleChildLayout(
+                                // CustomSingleChildLayout & an extended SingleChildLayoutDelegate are used
+                                // to allow the tooltip's location to be calculated based on its size.
+                                // Stock Widgets don't usually accomodate this.  Using this pait, however,
+                                // lets you layout the child, get its size, and then set its position.
+                                // This is all possible in a custom render widget & object, but using this
+                                // pair avoids all the boilerplate.
+                                delegate: MouseFollowingTooltipDelegate(
+                                  hoverBoxPosition:
+                                      tooltipInfo.hoverBoxPosition,
+                                ),
+                                child: IgnorePointer(
+                                  // Prevents the tooltip box from stealing mouse focus
+                                  child: Container(
+                                    padding: const EdgeInsets.all(8),
+                                    // padding: const EdgeInsets.all(0),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.65,
+                                      ),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Selector<AppSettingsNot, bool>(
+                                      selector: (_, savedSettingsNotifier) =>
+                                          savedSettingsNotifier
+                                              .value
+                                              ?.twelveHour ??
+                                          true,
+                                      builder: (_, twelveHour, _) => Stack(
+                                        alignment: Alignment.topRight,
+                                        children: [
+                                          Opacity(
+                                            opacity: 0,
+                                            child: Text(
+                                              twelveHour
+                                                  ? '88 888 8888 88:88 88 XXX\nStrength: 100%'
+                                                  : '88 888 8888 88:88 XXX\nStrength: 100%',
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ),
+                                          Text(
+                                            twelveHour
+                                                ? tooltipInfo.tooltipText12
+                                                : tooltipInfo.tooltipText24,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
-                                Text(
-                                  twelveHour
-                                      ? tooltipInfo.tooltipText12
-                                      : tooltipInfo.tooltipText24,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                              ),
+                            );
+                          }
+                        },
                       ),
-                    ),
+                    ],
                   );
-                } else {
-                  return const SizedBox.shrink();
-                }
-              },
+                },
+              ),
             ),
-          ],
-        ),
-      ],
+          );
+        }
+      },
     );
   }
 }
@@ -629,11 +659,10 @@ class _ChartRenderObject extends RenderBox
     _nXAxisBuckets,
     (index) => childForSlot(ChartSlot.xAxisLabel(index)),
   );
-  Iterable<RenderBox?> get _yAxisLabels =>Iterable.generate(
+  Iterable<RenderBox?> get _yAxisLabels => Iterable.generate(
     _nYAxisBuckets + 1,
     (index) => childForSlot(ChartSlot.yAxisLabel(index)),
   );
-
 
   @override
   void setupParentData(covariant RenderObject child) {
@@ -858,8 +887,7 @@ class ChartSlot {
   static const ChartSlot chartArray = ChartSlot._('chartArray');
 
   // A factory to generate unique slots for each X-axis label dynamically
-  factory ChartSlot.yAxisLabel(int index) =>
-      ChartSlot._('yAxisLabel', index);
+  factory ChartSlot.yAxisLabel(int index) => ChartSlot._('yAxisLabel', index);
   factory ChartSlot.xAxisLabel(int index) => ChartSlot._('xAxisLabel', index);
 
   @override
