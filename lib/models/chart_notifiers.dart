@@ -33,7 +33,8 @@ class YearDataNot extends ValueNotifier<OrbSolInputsAndOutputs?> {
   /// {@macro SolarDataYNot}
   YearDataNot([OrbSolInputsAndOutputs? value]) : super(value = value);
 
-  List<OrbSolValues> get outputsOrEmptyList => value?.outputs ?? <OrbSolValues>[];
+  List<OrbSolValues> get outputsOrEmptyList =>
+      value?.outputs ?? <OrbSolValues>[];
 }
 
 /// {@template DayDataNot}
@@ -70,10 +71,11 @@ class DayDataNot extends ValueNotifier<List<OrbSolValues>> {
       throw 'null previous in ProxyProvider';
     } else if (orbitAndSolarValuesListNotifier.value == null) {
       return oldDayDataNotifier..value = <OrbSolValues>[];
-    }
-    else {
+    } else {
       final tz.TZDateTime newDataTZDateTime = tz.TZDateTime(
-          orbitAndSolarValuesListNotifier.value!.inputs.timeZone, orbitAndSolarValuesListNotifier.value!.inputs.year);
+        orbitAndSolarValuesListNotifier.value!.inputs.timeZone,
+        orbitAndSolarValuesListNotifier.value!.inputs.year,
+      );
       int oldMonth;
       int oldDay;
       if (oldDayDataNotifier.value.isEmpty) {
@@ -128,4 +130,66 @@ class DayDataNot extends ValueNotifier<List<OrbSolValues>> {
 class KValueNot extends ValueNotifier<double> {
   /// {@macro KValueNot}
   KValueNot([super.value = 2]);
+}
+
+class ChartLayoutMetrics {
+  const ChartLayoutMetrics({
+    required this.chartLeft,
+    required this.chartTop,
+    required this.chartWidth,
+    required this.chartHeight,
+    required this.typicalYAxisLabelHeight,
+    required this.maxXAxisLabelHeight,
+  });
+  final double chartLeft;
+  final double chartTop;
+  final double chartWidth;
+  final double chartHeight;
+  final double typicalYAxisLabelHeight;
+  final double maxXAxisLabelHeight;
+
+  ChartLayoutMetrics copyWith({
+    double? chartLeft,
+    double? chartTop,
+    double? chartWidth,
+    double? chartHeight,
+    double? typicalYAxisLabelHeight,
+    double? maxXAxisLabelHeight,
+  }) {
+    return ChartLayoutMetrics(
+      chartLeft: chartLeft ?? this.chartLeft,
+      chartTop: chartTop ?? this.chartTop,
+      chartWidth: chartWidth ?? this.chartWidth,
+      chartHeight: chartHeight ?? this.chartHeight,
+      typicalYAxisLabelHeight:
+          typicalYAxisLabelHeight ?? this.typicalYAxisLabelHeight,
+      maxXAxisLabelHeight: maxXAxisLabelHeight ?? this.maxXAxisLabelHeight,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        other is ChartLayoutMetrics &&
+            other.chartLeft == chartLeft &&
+            other.chartTop == chartTop &&
+            other.chartWidth == chartWidth &&
+            other.chartHeight == chartHeight &&
+            other.typicalYAxisLabelHeight == typicalYAxisLabelHeight &&
+            other.maxXAxisLabelHeight == maxXAxisLabelHeight;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    chartLeft,
+    chartTop,
+    chartWidth,
+    chartHeight,
+    typicalYAxisLabelHeight,
+    maxXAxisLabelHeight,
+  );
+}
+
+class ChartLayoutMetricsNot extends ValueNotifier<ChartLayoutMetrics?> {
+  ChartLayoutMetricsNot(super.value);
 }

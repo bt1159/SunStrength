@@ -11,6 +11,11 @@ above this all.
 Next is to work on the drag visual effects.  The rest of it is all actually
 working correctly.
 
+Ok, I just finished a ton of work again with the chart render object and such so
+that it will now publish a ChartLayoutMetrics when it is laid out.  That value,
+which is recorded and served by a ValueNotifier will be available to the pill
+and anything else that needs it.  I think this is a really good solution.
+
 
 ## 2026-12-22
 - What I am doing:

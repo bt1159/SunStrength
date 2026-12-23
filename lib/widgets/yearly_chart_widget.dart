@@ -5,6 +5,7 @@ import 'package:collection/collection.dart';
 import 'package:color_map/color_map.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -37,38 +38,79 @@ class YearlyChart extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 5),
-        S<AppSettingsNot, bool>(
-          selector: (context, appSettingsNot) =>
-              appSettingsNot.value?.twelveHour ?? true,
-          builder: (context, twelveHour, _) {
-            return S<YearDataNot, bool>(
-              selector: (context, yearDataNot) => yearDataNot.value != null
-                  ? isLeapYear(yearDataNot.value!.inputs.year)
-                  : false,
-              builder: (context, isLeapYear, _) {
-                return _ChartRenderObjectWidget(
-                  nXAxisBuckets: nXAxisBuckets,
-                  nYAxisBuckets: nYAxisBuckets,
-                  leapYear: isLeapYear,
-                  twelveHour: twelveHour,
-                  chartArrayWidget:
-                      // This LayoutBuilder will correctly be given the
-                      // constraints intnded for FutureBuilderChartImage.
-                      // That is because, when ChartRenderObject calls its
-                      // performLayout(), it give its chartArray slot's
-                      // widget the size of that the chart's data pane
-                      // should have.  That actual widget, though, is the
-                      // widget returned by this LayoutBuilder.
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final Size plotSize = constraints.biggest;
-                          return YearlyChartDataPane(plotSize: plotSize);
-                        },
+        CNP<ChartLayoutMetricsNot>(
+          create: (context) => ChartLayoutMetricsNot(null),
+          child: S<AppSettingsNot, bool>(
+            selector: (context, appSettingsNot) =>
+                appSettingsNot.value?.twelveHour ?? true,
+            builder: (context, twelveHour, _) {
+              return S<YearDataNot, bool>(
+                selector: (context, yearDataNot) => yearDataNot.value != null
+                    ? isLeapYear(yearDataNot.value!.inputs.year)
+                    : false,
+                builder: (context, isLeapYear, _) {
+                  return Stack(
+                    clipBehavior: Clip.none,
+                    alignment: AlignmentGeometry.topLeft,
+                    children: [
+                      _ChartRenderObjectWidget(
+                        nXAxisBuckets: nXAxisBuckets,
+                        nYAxisBuckets: nYAxisBuckets,
+                        leapYear: isLeapYear,
+                        twelveHour: twelveHour,
+                        metricsNot: context.read<ChartLayoutMetricsNot>(),
+                        chartArrayWidget:
+                            // This LayoutBuilder will correctly be given the
+                            // constraints intnded for FutureBuilderChartImage.
+                            // That is because, when ChartRenderObject calls its
+                            // performLayout(), it give its chartArray slot's
+                            // widget the size of that the chart's data pane
+                            // should have.  That actual widget, though, is the
+                            // widget returned by this LayoutBuilder.
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final Size plotSize = constraints.biggest;
+                                return YearlyChartDataPane(plotSize: plotSize);
+                              },
+                            ),
                       ),
-                );
-              },
-            );
-          },
+                      Positioned(
+                        left: 120,
+                        top: 20,
+                        child: IgnorePointer(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: ShapeDecoration(
+                              color: Colors.black.withValues(alpha: 0.78),
+                              shape: StadiumBorder(
+                                side: BorderSide(
+                                  color: Colors.white.withValues(alpha: 0.35),
+                                  width: 1,
+                                ),
+                              ),
+                            ),
+                            child: Text(
+                              '21 Dec', // e.g. '21 Dec'
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: Colors.white,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
+          ),
         ),
       ],
     );
@@ -90,10 +132,8 @@ class YearlyChartDataPane extends StatefulWidget {
 
 class _YearlyChartDataPaneState extends State<YearlyChartDataPane> {
   late final ValueNotifier<TooltipInfo?> _tooltipNotifier;
-  int? _lastSelectedDayIndex;
-  int? _lastHoveredDayIndex;
-  int? _lastHoveredTimeIndex;
-  OrbSolInputs? _lastAppliedInputs;
+  _SelectedDayToken? _lastSelectedDayToken;
+  _HoveredCellToken? _lastHoveredCellToken;
 
   /// Method that takes the current pointer's dx and the width of the chart and
   /// updates [DayDataNot.value] accordingly.
@@ -109,13 +149,9 @@ class _YearlyChartDataPaneState extends State<YearlyChartDataPane> {
     final int nDays = isLeapYear(orbSolInputs.year) ? 366 : 365;
     final double pxPerDay = plotWidth / nDays;
     final int dayIndex = (dx / pxPerDay).floor().clamp(0, nDays - 1);
-
-    if (dayIndex == _lastSelectedDayIndex &&
-        orbSolInputs == _lastAppliedInputs) {
-      return;
-    }
-    _lastSelectedDayIndex = dayIndex;
-    _lastAppliedInputs = orbSolInputs;
+    final _SelectedDayToken token = (dayIndex: dayIndex, inputs: orbSolInputs);
+    if (_lastSelectedDayToken == _lastSelectedDayToken) return;
+    _lastSelectedDayToken = token;
 
     final int start = (dayIndex * dataPointsPerDay).clamp(
       0,
@@ -150,15 +186,13 @@ class _YearlyChartDataPaneState extends State<YearlyChartDataPane> {
     final int timeIndex =
         (dataPointsPerDay - 1) -
         (localPosition.dy / pxHeight).floor().clamp(0, dataPointsPerDay - 1);
-
-    if (dayIndex == _lastHoveredDayIndex &&
-        timeIndex == _lastHoveredTimeIndex &&
-        orbSolInputs == _lastAppliedInputs) {
-      return;
-    }
-    _lastHoveredDayIndex = dayIndex;
-    _lastAppliedInputs = orbSolInputs;
-    _lastHoveredTimeIndex = timeIndex;
+    final _HoveredCellToken token = (
+      dayIndex: dayIndex,
+      timeIndex: timeIndex,
+      inputs: orbSolInputs,
+    );
+    if (token == _lastHoveredCellToken) return;
+    _lastHoveredCellToken = token;
 
     final int start = (dayIndex * dataPointsPerDay).clamp(
       0,
@@ -342,6 +376,14 @@ class _YearlyChartDataPaneState extends State<YearlyChartDataPane> {
   }
 }
 
+typedef _SelectedDayToken = ({int dayIndex, OrbSolInputs inputs});
+
+typedef _HoveredCellToken = ({
+  int dayIndex,
+  int timeIndex,
+  OrbSolInputs inputs,
+});
+
 class FutureBuilderChartImage extends StatefulWidget {
   const FutureBuilderChartImage({
     super.key,
@@ -465,6 +507,7 @@ class _ChartRenderObjectWidget
     required this.nYAxisBuckets,
     required this.leapYear,
     required this.twelveHour,
+    required this.metricsNot,
   });
 
   final Widget chartArrayWidget;
@@ -472,6 +515,7 @@ class _ChartRenderObjectWidget
   final int nYAxisBuckets;
   final bool leapYear;
   final bool twelveHour;
+  final ChartLayoutMetricsNot metricsNot;
 
   @override
   Iterable<ChartSlot> get slots {
@@ -517,6 +561,7 @@ class _ChartRenderObjectWidget
       nXAxisBuckets: nXAxisBuckets,
       nYAxisBuckets: nYAxisBuckets,
       leapYear: leapYear,
+      metricsNot: metricsNot,
     );
   }
 
@@ -534,6 +579,7 @@ class _ChartRenderObjectWidget
     renderObject.nXAxisBuckets = nXAxisBuckets;
     renderObject.nYAxisBuckets = nYAxisBuckets;
     renderObject.leapYear = leapYear;
+    renderObject.metricsNot = metricsNot;
   }
 
   @override
@@ -566,6 +612,7 @@ class _ChartRenderObject extends RenderBox
     required this._nXAxisBuckets,
     required this._nYAxisBuckets,
     required bool leapYear,
+    required this._metricsNot,
   }) : _leapYear = leapYear,
        _nDays = leapYear ? 366 : 365;
 
@@ -588,6 +635,48 @@ class _ChartRenderObject extends RenderBox
     334,
     365,
   ];
+
+  ChartLayoutMetricsNot _metricsNot;
+  ChartLayoutMetricsNot get metricsNot => _metricsNot;
+  set metricsNot(ChartLayoutMetricsNot value) {
+    if (identical(_metricsNot, value)) return;
+    _metricsNot = value;
+    if (_metrics != null && value.value != _metrics) {
+      _scheduleMetricsPublish();
+    }
+  }
+
+  ChartLayoutMetrics? _metrics;
+
+  bool _metricsCallbackScheduled = false;
+
+  ChartLayoutMetrics? _pendingMetrics;
+  ChartLayoutMetricsNot? _pendingNotifier;
+
+  void _scheduleMetricsPublish() {
+    if (_metrics == null) return;
+
+    _pendingMetrics = _metrics;
+    _pendingNotifier = _metricsNot;
+
+    if (_metricsCallbackScheduled) return;
+    _metricsCallbackScheduled = true;
+
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _metricsCallbackScheduled = false;
+
+      final ChartLayoutMetrics? metricsToPublish = _pendingMetrics;
+      final ChartLayoutMetricsNot? target = _pendingNotifier;
+      _pendingMetrics = null;
+      _pendingNotifier = null;
+
+      if (!attached || metricsToPublish == null || target == null) return;
+      if (!identical(_metricsNot, target)) return;
+      if (target.value != metricsToPublish) {
+        target.value = metricsToPublish;
+      }
+    });
+  }
 
   /// Horizontal gap between y axis labels and chart
   static const double hLabelGap = 10;
@@ -710,6 +799,15 @@ class _ChartRenderObject extends RenderBox
     return false;
   }
 
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    final ChartLayoutMetrics? latest = _metrics;
+    if (latest != null && _metricsNot.value != latest) {
+      _scheduleMetricsPublish();
+    }
+  }
+
   /// Consider added efficiency by calculating the maxes of the axis once and then storing them.  Then,
   /// before using, check [markNeedsLayout] tag thing.
   @override
@@ -767,7 +865,6 @@ class _ChartRenderObject extends RenderBox
     if (_chartArray != null) {
       _chartArray!.layout(
         BoxConstraints.tightFor(
-          // width: min(600, constraints.maxWidth - maxYAxisLabelWidth),
           width: constraints.maxWidth - maxYAxisLabelWidth - hLabelGap,
           height: heatMapHeight,
         ),
@@ -816,6 +913,27 @@ class _ChartRenderObject extends RenderBox
           maxXAxisLabelHeight +
           vLabelGap,
     );
+    final ChartLayoutMetrics nextMetrics = _chartArray != null
+        ? ChartLayoutMetrics(
+            chartLeft: (_chartArray!.parentData as BoxParentData).offset.dx,
+            chartTop: (_chartArray!.parentData as BoxParentData).offset.dy,
+            chartWidth: _chartArray!.size.width,
+            chartHeight: _chartArray!.size.height,
+            typicalYAxisLabelHeight: typicalYAxisLabelHeight,
+            maxXAxisLabelHeight: maxXAxisLabelHeight,
+          )
+        : ChartLayoutMetrics(
+            chartLeft: 0,
+            chartTop: 0,
+            chartWidth: 0,
+            chartHeight: 0,
+            typicalYAxisLabelHeight: typicalYAxisLabelHeight,
+            maxXAxisLabelHeight: maxXAxisLabelHeight,
+          );
+    if (nextMetrics != _metrics) {
+      _metrics = nextMetrics;
+      _scheduleMetricsPublish();
+    }
   }
 
   @override
